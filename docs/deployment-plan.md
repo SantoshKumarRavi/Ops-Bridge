@@ -11,7 +11,7 @@ The Blueprint in `render.yaml` defines one Render Free Docker web service and on
 | Optional | The default `mock` provider uses deterministic templates. For live drafts, set `DEFAULT_LLM_PROVIDER=openrouter`, the server-side key, and an explicitly free model. Live drafts can fall back to the templates. |
 | Local Compose profiles | Onboarding, Express, Django, Spring Boot, Kafka, RabbitMQ, Redis, observability, and cloud labs are available through their existing profiles. The hosted workflow service uses only PostgreSQL. |
 
-The Free web service sleeps when idle, and the Free database expires after 30 days. The simulator checks due reminders when the service wakes. Use synthetic data in the shared workspace. [Render Free limits](https://render.com/docs/free) · [Blueprint reference](https://render.com/docs/blueprint-spec) · [Postgres extensions](https://render.com/docs/postgresql-extensions)
+The Free web service sleeps when idle, and the Free database expires after 30 days. The simulator checks due reminders when the service wakes. Use synthetic data in the shared workspace. For strict zero cost, use a workspace without a payment method. Render can bill bandwidth or build overages on workspaces with payment enabled. [Render Free limits](https://render.com/docs/free) · [Blueprint reference](https://render.com/docs/blueprint-spec) · [Postgres extensions](https://render.com/docs/postgresql-extensions)
 
 To rehearse the same hosted profile locally, set `PORTFOLIO_PASSWORD` in the terminal, then run:
 

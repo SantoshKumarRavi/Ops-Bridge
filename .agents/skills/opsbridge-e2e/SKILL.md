@@ -57,4 +57,6 @@ Use this skill when checking whether the local OpsBridge demo is connected acros
 
 ## Reporting
 
+For the Render profile, use `infra/portfolio.compose.yml` to verify the exact image against a clean PostgreSQL database. Run both browser verifiers with `PORTFOLIO_URL` and the local demo password. Keep Docker context exclusions focused on generated files and optional apps. The recruiting template's terminal task must validate without an outgoing edge. A published branch proves the source is available to Render. A reachable hosted HTTPS endpoint and both browser verifiers prove the deployment.
+
 Report tested components and commands separately from unverified external capabilities. State what a client can demo, the expected manual-review behavior when OpenRouter is rate-limited, and which providers are simulated. Never describe an API contract, artifact build, or Compose `running` state alone as end-to-end proof.
