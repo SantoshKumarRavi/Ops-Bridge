@@ -1,5 +1,28 @@
 # GitHub repository and deployment plan
 
+## Free hosted workflow demo
+
+The Blueprint in `render.yaml` defines one Render Free Docker web service and one Free PostgreSQL database. The same HTTPS origin serves the React workflow editor and FastAPI/LangGraph. The workspace uses a shared demo password and stores graph definitions, run history, and recruiter checkpoints in PostgreSQL.
+
+| Requirement | Setup |
+|---|---|
+| Required | A Render workspace and a GitHub branch containing the Blueprint and Docker build files. Link the branch in Render's Blueprint setup. |
+| Required | Set a unique `PORTFOLIO_PASSWORD` of at least 16 characters in Render. Viewers sign in as `demo`. The Blueprint supplies the database connection string and internal service token. |
+| Optional | The default `mock` provider uses deterministic templates. For live drafts, set `DEFAULT_LLM_PROVIDER=openrouter`, the server-side key, and an explicitly free model. Live drafts can fall back to the templates. |
+| Local Compose profiles | Onboarding, Express, Django, Spring Boot, Kafka, RabbitMQ, Redis, observability, and cloud labs are available through their existing profiles. The hosted workflow service uses only PostgreSQL. |
+
+The Free web service sleeps when idle, and the Free database expires after 30 days. The simulator checks due reminders when the service wakes. Use synthetic data in the shared workspace. [Render Free limits](https://render.com/docs/free) · [Blueprint reference](https://render.com/docs/blueprint-spec) · [Postgres extensions](https://render.com/docs/postgresql-extensions)
+
+To rehearse the same hosted profile locally, set `PORTFOLIO_PASSWORD` in the terminal, then run:
+
+```powershell
+docker compose -p opsbridge-portfolio -f infra/portfolio.compose.yml up -d --build
+$env:PORTFOLIO_URL = 'http://localhost:10000'
+node scripts/verify_recruiting_ui.mjs
+```
+
+Repeat against the assigned HTTPS origin after deployment. Expect `/health` to return 200, unauthenticated workspace requests to return 401, and **Recruiting template** to reach offer handoff after six recorded decisions on the revision branch.
+
 Snapshot date: 2026-11-21. This is an education/portfolio hosting plan, not a production approval. Provider free tiers and policies change; the official links below were checked on the snapshot date.
 
 ## Recommendation

@@ -1,0 +1,29 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: portfolio
+      POSTGRES_PASSWORD: portfolio-local-database
+      POSTGRES_DB: portfolio
+    volumes:
+      - portfolio-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "portfolio", "-d", "portfolio"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  web:
+    build:
+      context: ..
+      dockerfile: infra/portfolio.Dockerfile
+    environment:
+      DATABASE_URL: postgresql://portfolio:portfolio-local-database@postgres:5432/portfolio
+      PORTFOLIO_PASSWORD: ${PORTFOLIO_PASSWORD:?Set a local portfolio password of at least 16 characters}
+      INTERNAL_SERVICE_TOKEN: portfolio-local-private-token
+    ports:
+      - "127.0.0.1:10000:10000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+volumes:
+  portfolio-data:

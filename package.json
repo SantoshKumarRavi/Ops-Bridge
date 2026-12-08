@@ -12,13 +12,15 @@
     "packages/api-client"
   ],
   "scripts": {
+    "demo": "npx --yes --package=node@24 -- python scripts/run_demo.py",
+    "demo:check": "node scripts/verify_demo.mjs",
     "dev:ops": "npm --workspace apps/operations-dashboard run dev",
     "dev:integrations": "npm --workspace apps/integration-console run dev",
     "dev:portal": "npm --workspace apps/worker-portal run dev",
     "dev:compliance": "npm --workspace apps/compliance-console run start",
-    "dev:mobile": "npm --workspace apps/field-app run start",
+    "dev:mobile": "npm --prefix apps/field-app run start",
     "dev:ui-patterns": "npm --workspace apps/frontend-patterns run dev",
-    "build:spring-cloud-discovery": "mvn -f services/spring-cloud-discovery-lab/pom.xml package",
+    "build:spring-cloud-discovery": "mvn -f services/spring-cloud-discovery-lab/pom.xml clean package",
     "analyze:worker": "npm --workspace apps/worker-portal run analyze",
     "analyze:careers": "npm --workspace apps/careers-site run analyze",
     "analyze:frontends": "npm run analyze:worker && npm run analyze:careers",
@@ -40,7 +42,7 @@
     "test:event-consumer": "python -m unittest discover -s services/event-consumer -p test_*.py -v",
     "verify:keycloak-realm": "python scripts/verify_keycloak_realm.py",
     "test:saga": "python -m unittest discover -s services/saga-lab -v",
-    "test:e2e": "playwright test",
+    "test:e2e": "playwright test --workers=1",
     "test:compliance-console": "playwright test --config=playwright.compliance.config.ts",
     "test:e2e:typecheck": "tsc --noEmit --moduleResolution bundler --module ESNext --target ES2020 --esModuleInterop --skipLibCheck --types node tests/e2e/accessibility.spec.ts tests/e2e/worker-case-contract.spec.ts tests/e2e/worker-keyboard-navigation.spec.ts tests/e2e/worker-onboarding.spec.ts",
     "build:frontends": "npm run build --workspace apps/worker-portal && npm run build --workspace apps/careers-site && npm run build --workspace apps/operations-dashboard && npm run build --workspace apps/compliance-console && npm run build --workspace apps/integration-console && npm run build --workspace apps/frontend-patterns"

@@ -1,6 +1,6 @@
 # OpsBridge project decisions and status
 
-Last consolidated: 2026-11-21. This is the durable index for project decisions made during planning and follow-up conversations. Use the linked detailed documents for implementation evidence and full inventories. Keep this page concise and update it when a project-level decision changes.
+Last consolidated: 2026-12-07. This is the durable index for project decisions made during planning and follow-up conversations. Use the linked detailed documents for implementation evidence and full inventories. Keep this page concise and update it when a project-level decision changes.
 
 ## Goal
 
@@ -40,21 +40,56 @@ Detailed hosting and free-tier assessment: [GitHub and deployment plan](deployme
 
 Verified locally in the current worktree:
 
-- Flutter 3.50 formatting, analysis, two widget tests, and Android debug APK build.
+- Mobile is explicitly deferred from the current web/service E2E focus. Flutter analysis/widget tests and an emulator run have passed; Expo checks/export and an x86_64 Android debug package were also produced. Device OIDC is unverified. Do not block the web/service demo pass on another mobile build unless requested.
 - Spring synthetic-screening JUnit test (1 test); a GitHub Actions job is configured for it.
 - Worker-to-reviewer browser flow: 6 Playwright tests passed in Chromium, Firefox, and WebKit using the no-Docker SQLite/eager-Celery/deterministic-AI harness.
+- Docker Compose core and apps/identity/event-consumer/observability profiles run locally. The Compose-backed browser case passed with live OpenRouter extraction; the exact case's five outbox events were projected to PostgreSQL with no disallowed identity fields.
+- The user-authored synthetic review workflow passed end to end: runtime graph validation, draft campaign, signed/idempotent webhook, RAG and OpenRouter review, human approval before simulated $10 credit, ledger-based status answer, cross-tenant 404, and scheduled simulator follow-up. External LinkedIn messages and external payments remained disabled.
+- RAG golden set: Recall@5 1.00 (gate 0.85), MRR 1.00 (gate 0.70), p95 0.073s (limit 2s), tenant isolation passed.
+- Six web app production builds, 47 AI runtime tests, 34 Django API tests, 2 compliance-console Playwright tests, 5 API-client tests, 17 event-consumer tests, 6 Saga tests, 5 CQRS tests, 5 correlation tests, 13 DSA tests, Keycloak realm validation, gateway contract, browser E2E typecheck, and Mailpit alert delivery passed.
+- Local Keycloak OIDC browser flow passed: synthetic user tenant attribute, PKCE login, first-login TOTP enrollment, repeat-login OTP, worker case creation with tenant claim, and Angular review access.
+- All optional adapter labs passed actual writes/publishes for MongoDB, MySQL, DynamoDB Local, Elasticsearch, Neo4j, Memgraph, Oracle, Redis, Kafka, RabbitMQ, NATS, SQS, and SNS. AutoGen and Semantic Kernel advisory endpoints both ran through OpenRouter with tools disabled and human decision required.
+- Spring Cloud circuit-breaker fallback, Config Server, Eureka discovery/load-balancing, MCP stdio/runtime, Expo Android bundle export, Go 1.23.12 race tests/vet/build, and MuleSoft Maven package checks passed locally.
 - Other selected frontend, service, and infrastructure checks are recorded in [the verification checklist](job-description-checklist-status.md) and [detailed skill inventory](job-description-skill-gap.md).
 
 Still unverified or constrained:
 
-- The full Docker-backed PostgreSQL/RabbitMQ/Kafka/worker stack has not been run in this environment; Docker Desktop/Engine was not installed when checked.
 - Cloud deployments have not been verified. The first GitHub Actions runs have completed but are not green; failures are recorded below. The `main` branch has no protection rules yet.
-- iOS build/signing and device OIDC, external provider credentials, and AWS/GCP runtime deployment remain unverified.
+- Hosted CI results, iOS build/signing and mobile device OIDC, Mule Runtime execution in Anypoint Studio, credentialed external-provider operations, and AWS/GCP runtime deployment remain unverified. Browser checks used local Playwright Chromium.
 - Some business-domain checklist topics are intentionally only synthetic examples or remain gaps; do not call them regulated or production capabilities.
 
 The initial public push included source, configuration, tests, and documentation. Generated build/cache directories, local performance run output, Go binaries, Terraform provider caches/state, and `.env` files were excluded. The commit uses a GitHub-associated noreply author email.
 
 ## Conversation record
+
+### 2026-12-08 — Hosted workflow and recruiting scope
+
+- The user authorized a zero-cost hosted portfolio demo and kept mobile work deferred. The free Render Blueprint serves both workflow scenarios through the same editor and runtime. The main monorepo retains Compose, cloud examples, and the other product services.
+- The recruiting template uses editable task nodes and recruiter checkpoints. The revision branch drafts and republishes a simulated listing before returning to applicant intake. The reviewer records interview and offer decisions. The hosted workspace uses synthetic records and defaults to deterministic templates.
+
+### 2026-12-07 — Web/service E2E priority and reusable verification
+
+- User asked to pause additional Flutter/React Native build work and focus end to end on all non-mobile components. Mobile is tracked separately; this does not change the earlier successful Flutter emulator run or Expo validation/package work.
+- Added `.agents/skills/opsbridge-e2e/SKILL.md` as the reusable verification entry point and linked it from `AGENTS.md`, `README.md`, and the test matrix. It records the Compose/system test order, synthetic-only provider boundaries, OpenRouter rate-limit behavior, and known Windows/MCP build pitfalls.
+- The core Compose stack and all listed optional lab services were running; app/API health probes returned HTTP 200. The browser case-to-PostgreSQL projection and dynamic user-authored workflow E2E had passed in this work session, as documented in `docs/development.md` and `docs/workflow-builder.md`.
+- OpenRouter free-model quota exhaustion uses the explicit manual-review branch; reviewers still require evidence and a note before simulated ledger credit. No external message or payment was sent. Live LinkedIn authorization, credentialed provider operations, deployment, hosted CI, and Mule Runtime remain unverified.
+
+### 2026-11-28 — Full local verification pass in progress
+
+- Docker Desktop 29.9.3 and Compose 5.7.1 are installed and respond on this Windows machine. The Docker CLI is in the per-user Desktop installation. The local Redis-compatible service already owns host port 6379, so the Compose verification uses port 16379 for host Redis access.
+- The six-application production build passed with Node 24. The TypeScript API client, DSA, CQRS, Saga, correlation, event-consumer, Keycloak realm static checks, browser typecheck, AI runtime, Django compliance API, and gateway contract commands passed before the additional Docker wiring changes. Maven passed the Spring Data test and built all Spring Cloud discovery modules. Kubernetes manifests rendered locally with `kubectl kustomize`.
+- The first Docker build exposed a missing Spring Data Dockerfile and a monorepo-sized Kafka consumer build context. The first Keycloak import warned that profile, email, and role scopes were absent. Changes for those issues and the lab adapter configuration are ready for follow-up runtime checks. Cold container and dependency downloads are still in flight, and a host Gradle test executor timed out while the machine was heavily loaded. A build or static check alone does not establish a runtime pass.
+- The [local integration procedures](development.md#local-integration-verification) trace a single browser case through the PostgreSQL event projection and WebSocket decision event. Record actual runtime outcomes as they finish.
+- Confirmed the Spring Cloud Config Server, Eureka registrations, and alternating responses from both providers in Docker after a clean Java 21-targeted build and explicit instance IDs. Confirmed Go telemetry's trusted tenant header and counter in Docker, and ran `go test -race ./...`, `go vet ./...`, and `go build` in WSL. Read the Hono generic test event directly from Kafka. Valid synthetic Stripe and Twilio callback signatures returned 200, and invalid signatures returned 400 and 403, respectively.
+- `promtool` validated the Prometheus config and passed the alert rule tests. `amtool` validated Alertmanager, and `python scripts/verify_alert_delivery.py` found the expected message in Mailpit. Terraform validated the AWS ECS, AWS optional services, and GCP GKE roots. Both AWS mocked workflow/network tests and both GCP mocked policy tests passed. CDK synthesized both stacks locally.
+- `flutter analyze --fatal-infos` and two Flutter widget tests passed in WSL. `flutter build apk --debug` began downloading the 722 MB Android NDK and was stopped after about 14 minutes before APK packaging. Expo SDK dependency check and `expo export --platform android` passed. Device-level workflow verification still needs an emulator.
+
+### 2026-11-28 — Local client demo and OpenRouter
+
+- Added a loopback launcher for the four onboarding web screens, Express gateway, Django compliance API, Redis-backed Celery worker, FastAPI AI runtime, and Spring Boot connector catalog. SQLite and uploaded synthetic fixtures persist under `.demo/`. The browser polls for updates, and outbox rows stay pending in this profile. The Compose deployment retains PostgreSQL, RabbitMQ, Kafka, and realtime delivery.
+- The AI runtime uses the server-side `OPENROUTER_API_KEY` when no provider is selected. It defaults to a free model and reports the actual model in the audit trail. A model timeout or rate limit leaves a reviewer a manual-review case. The local rules cite the checked-in synthetic demo policy. Live connector actions require the separate sandbox configuration.
+- `npm run demo:check` passed in Chromium with a live OpenRouter response, asynchronous extraction, a policy citation, a recorded reviewer decision, worker-visible status, operations audit history, and the Spring connector catalog. `npm run test:ai-runtime` passed 37 tests and `npm run test:compliance-api` passed 33 tests. The Gradle `bootJar` build passed with the local Java 25 toolchain override. See the [client demo guide](interview-demo.md).
+- `npm run test:gateway-contract` passed. `npm run test:compliance-console` passed both Chromium tests, and the targeted Chromium worker accessibility and keyboard tests both passed. A separate synthetic case named `Asha Demo` was left in the local review queue with a live extraction so the presentation can start from the review screen if needed.
 
 ### 2026-11-20 — Free deployment and GitHub plan
 
@@ -81,6 +116,15 @@ The initial public push included source, configuration, tests, and documentation
 - Vercel hosts frontend demos; Render can host only a limited optional backend experiment. For now the complete backend remains local. A restricted OCI VM is a future conditional public full-stack option, not deployed.
 - See the detailed [cloud and middleware placement map](deployment-plan.md#cloud-by-cloud-deployment-map), including free-tier boundaries and staged rollout. No cloud resources were provisioned in this discussion.
 
+### 2026-12-07 — User-authored workflow requirement
+
+- Extended the demo acceptance criteria to include a graph editor whose saved UI nodes and edges compile into a runtime LangGraph. The authored graph, its version, creator metadata, and runs belong to the tenant-scoped PostgreSQL workflow store; operators come from an allow-listed catalog, not executable source supplied by the UI.
+- Added the synthetic product-review outreach case as a repeatable example: signed LinkedIn-style webhook ingress through Hono and Kafka, tenant-policy RAG, OpenRouter-backed advisory review verification, clarification routing, required human approval, a simulated reward ledger, balance/status replies, and a scheduled simulator follow-up.
+- This is not a LinkedIn account/OAuth integration. The local LinkedIn connector cannot send messages; the reward ledger cannot transfer money. Keep those boundaries explicit in UI and interview claims. Verification results follow.
+- Current local verification passed: `python scripts/verify_workflow_ui.mjs` saved a graph edited in the dashboard, compiled that graph into LangGraph, and verified the reviewer approval plus simulated ledger status flow. The API test `python scripts/verify_workflow_runtime_e2e.py --wait-followup` passed with OpenRouter unavailable: signed webhooks, tenant RAG, explicit manual-review route, rejection of manual approval without a note, reviewer evidence note and approval basis, simulated $10 credit/status lookup, vague claim held without credit, tenant isolation, idempotent replay, and scheduled follow-up. No external messages or transfers occurred. `python scripts/evaluate_rag.py` passed at Recall@5 1.00 / MRR 1.00 / p95 0.073s with cross-tenant isolation. The Compose browser case plus exact-case Kafka/PostgreSQL projection passed and wrote `artifacts/demo-case.json` and `artifacts/event-projection-e2e.json`; projected summaries contained none of email, phone, SSN, or document ID. All six frontend production builds and the local unit, contract, Playwright, alert-delivery, and typecheck commands passed. Cloud deployment, hosted CI, real LinkedIn OAuth/delivery, and real payment transfer are outside this verification.
+- Synthetic database, messaging, search, graph, Oracle, and AWS-local adapter writes/publishes passed. AutoGen and Semantic Kernel routes were rebuilt and tested against OpenRouter; current provider quota exhaustion returns HTTP 503 with `provider_unavailable`, `humanDecisionRequired: true`, and `toolsExecuted: false`. They need available provider quota for successful advisory completions. The workflow UI and API now route unavailable review evaluations to a distinct, recorded human-review basis; no AI eligibility is implied by provider failure.
+- See the [dynamic workflow guide](workflow-builder.md) and [updated architecture plan](final-plan.md).
+
 ### 2026-11-25 — First hosted CI results
 
 - [`Security analysis`](https://github.com/SantoshKumarRavi/OpsBridge/actions/runs/45648700131) failed: Gitleaks flagged a `curl -u` localhost Grafana check (`curl-auth-user`), and CodeQL initialization failed because the configured `autobuild` mode is unsupported for JavaScript/TypeScript. Trivy source/IaC and container image scan jobs succeeded. The Gitleaks finding still needs review; do not treat it as resolved just because it is a local test URL.
@@ -91,4 +135,4 @@ The initial public push included source, configuration, tests, and documentation
 
 - Added a tailored answer set for the Screenloop application in [the application draft](job-application-sr-ai-agent-engineer.md), linked from README.
 - Answers describe OpsBridge as portfolio work, state that no agent framework has been operated in production, describe the bounded LangGraph path rather than claiming an autonomous planning loop, and flag which evaluation/hosted checks remain unverified.
-- Personal information, compensation, years of work experience, join date, recent-work selection, consent, and public GitHub URL must be supplied or confirmed by the user. The repo currently has no public remote.
+- Personal information, compensation, years of work experience, join date, and recent-work selection must be supplied or confirmed by the user. The repo remote is `SantoshKumarRavi/OpsBridge`; preserve the distinction between portfolio evidence and production experience.

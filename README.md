@@ -1,8 +1,14 @@
 # OpsBridge
 
-Agentic enterprise operations platform. The first end-to-end business workflow is frontline worker onboarding: intake, document processing, policy checks, human review, communications, and an auditable outcome.
+Agentic enterprise operations platform. The core business workflow is frontline worker onboarding. The Operations dashboard also contains a user-authored workflow builder that compiles saved node/edge graphs into LangGraph runs at runtime.
 
 This repository is intentionally a broad learning and portfolio system. Each framework owns a distinct product surface or service; the stack focuses on technologies that expand beyond the owner's existing professional experience.
+
+## Client demo
+
+For the password-protected recruiting and outreach workflows on Render Free, use the [hosted workflow profile](docs/deployment-plan.md#free-hosted-workflow-demo). The recruiting starter is available from **Recruiting template** in the workflow builder.
+
+Run `npm run demo` after the one-time setup, then open [Operations overview](http://localhost:5173). The local demo includes worker intake, document extraction through OpenRouter, human review, case activity, the connector catalog, and a versioned workflow editor. The included synthetic product-review outreach scenario exercises signed LinkedIn-style webhook ingress, tenant-policy RAG, advisory AI verification, a human approval gate, a simulated reward ledger, and scheduled simulator follow-ups. It does not connect to LinkedIn or send real messages or funds. See the [setup and demo walkthrough](docs/interview-demo.md) and [dynamic workflow guide](docs/workflow-builder.md).
 
 ## Repository map
 
@@ -26,6 +32,8 @@ The portfolio threat model and open production-security work is in [`docs/securi
 The local Prometheus/Alertmanager/Mailpit setup and notification smoke check are in [`docs/observability-runbook.md`](docs/observability-runbook.md).
 The GitHub Actions, Jenkins, GitLab CI, and Bitbucket Pipelines examples use one shared frontend build command; setup notes are in [`docs/ci-cd-labs.md`](docs/ci-cd-labs.md).
 AI coding assistant guidance and read-only review agents are configured for Claude Code and GitHub Copilot. See [`CLAUDE.md`](CLAUDE.md), [`.claude/skills/opsbridge-vertical-slice/SKILL.md`](.claude/skills/opsbridge-vertical-slice/SKILL.md), [`.claude/agents/opsbridge-reviewer.md`](.claude/agents/opsbridge-reviewer.md), and [`.github/copilot-instructions.md`](.github/copilot-instructions.md).
+
+The reusable local stack verification skill is [`.agents/skills/opsbridge-e2e/SKILL.md`](.agents/skills/opsbridge-e2e/SKILL.md). It records the end-to-end procedures, provider boundaries, and Windows/Docker findings.
 
 The isolated [durable Saga lab](services/saga-lab/README.md) demonstrates idempotent onboarding steps, reverse-order compensation, restart recovery, and compensation retry using Python and SQLite.
 

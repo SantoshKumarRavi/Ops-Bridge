@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: opsbridge-portfolio
+    runtime: docker
+    plan: free
+    dockerContext: .
+    dockerfilePath: ./infra/portfolio.Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: opsbridge-portfolio-db
+          property: connectionString
+      - key: PORTFOLIO_PASSWORD
+        sync: false
+      - key: INTERNAL_SERVICE_TOKEN
+        generateValue: true
+      - key: DEFAULT_LLM_PROVIDER
+        value: mock
+databases:
+  - name: opsbridge-portfolio-db
+    plan: free
+    ipAllowList: []

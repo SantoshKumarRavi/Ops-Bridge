@@ -3,6 +3,7 @@
 ## Durable project record
 
 - Read `docs/project-decisions.md` before answering questions that change or summarize project goals, stack, repository structure, deployment, testing, or interview strategy.
+- For demo-readiness or integration audits, also use `.agents/skills/opsbridge-e2e/SKILL.md` for the known local verification order, provider boundaries, and machine-specific findings.
 - Keep detailed architecture in `docs/final-plan.md`, checklist evidence in `docs/job-description-skill-gap.md` and `docs/job-description-checklist-status.md`, and hosting choices/costs in `docs/deployment-plan.md`.
 - When a project-level clarification or decision is made in a conversation, update the relevant canonical doc before the final response. Add a short dated entry to `docs/project-decisions.md` when it changes a decision, priority, limitation, or verified status. Avoid logging unrelated small talk.
 - Update README links when adding or renaming canonical project documents.
