@@ -66,6 +66,7 @@ The initial public push included source, configuration, tests, and documentation
 
 - The user authorized a zero-cost hosted portfolio demo and kept mobile work deferred. The free Render Blueprint serves both workflow scenarios through the same editor and runtime. The main monorepo retains Compose, cloud examples, and the other product services.
 - The recruiting template uses editable task nodes and recruiter checkpoints. The revision branch drafts and republishes a simulated listing before returning to applicant intake. The reviewer records interview and offer decisions. The hosted workspace uses synthetic records and defaults to deterministic templates.
+- Browser tests passed against the local hosted entry point on PostgreSQL for both workflows. The recruiting run recorded six decisions and reached offer handoff. The outreach run passed its signed webhook and scheduled simulator tests against the full local Compose stack, including live OpenRouter review, vague-claim clarification, and human-approved simulated credit. Render account access and a public HTTPS smoke test remain pending.
 
 ### 2026-12-07 — Web/service E2E priority and reusable verification
 

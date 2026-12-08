@@ -3,6 +3,7 @@ services:
     name: opsbridge-portfolio
     runtime: docker
     plan: free
+    branch: codex/opsbridge-free-demo
     dockerContext: .
     dockerfilePath: ./infra/portfolio.Dockerfile
     healthCheckPath: /health
