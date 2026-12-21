@@ -1,1 +1,1 @@
-{"app":"npx ts-node --prefer-ts-exts bin/opsbridge.ts"}
+{"app":"npx tsx bin/opsbridge.ts"}

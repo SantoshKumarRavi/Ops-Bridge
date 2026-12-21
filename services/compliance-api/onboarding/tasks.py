@@ -44,8 +44,13 @@ def process_document(self,document_id,correlation_id=None):
  response=httpx.post(os.getenv('AI_SERVICE_URL','http://localhost:8002')+'/v1/extract',json={'document_text':text,'document_type':doc.document_type},headers=ai_headers(doc.tenant_id,correlation_id),timeout=60);response.raise_for_status();result=response.json()
  with transaction.atomic():
   doc.extracted_fields=result.get('fields',{});doc.confidence=float(result.get('confidence',0));doc.warnings=result.get('warnings',[]);doc.status='review_required' if result.get('human_review_required') or not result.get('fields') else 'processed';doc.save(update_fields=['extracted_fields','confidence','warnings','status','updated_at'])
-  case=OnboardingCase.objects.select_for_update().get(pk=doc.case_id,tenant_id=doc.tenant_id);case.extraction={**case.extraction,str(doc.id):doc.extracted_fields};case.status='review_required' if doc.status=='review_required' else 'processing';case.save(update_fields=['extraction','status','version','updated_at']);case.version+=1;case.save(update_fields=['version'])
-  AuditEvent.objects.create(tenant_id=case.tenant_id,case=case,actor_id='system:celery',event_type='document.processed',details={'document_id':str(doc.id),'status':doc.status,'warnings':doc.warnings},correlation_id=correlation_id or '')
+  case=OnboardingCase.objects.select_for_update().get(pk=doc.case_id,tenant_id=doc.tenant_id);case.extraction={**case.extraction,str(doc.id):doc.extracted_fields}
+  if case.status not in {'approved','rejected','changes_requested'}:case.status='review_required' if doc.status=='review_required' else 'processing'
+  case.version+=1;case.save(update_fields=['extraction','status','version','updated_at'])
+  usage=result.get('_usage',{})
+  details={'document_id':str(doc.id),'status':doc.status,'warnings':doc.warnings}
+  if usage.get('provider'):details.update(provider=usage['provider'],model=usage.get('model'))
+  AuditEvent.objects.create(tenant_id=case.tenant_id,case=case,actor_id='system:celery',event_type='document.processed',details=details,correlation_id=correlation_id or '')
   EventOutbox.objects.create(tenant_id=case.tenant_id,event_type='document.processed',aggregate_id=str(case.id),payload={'documentId':str(doc.id),'status':doc.status,'correlationId':correlation_id})
  refresh_case_recommendation.delay(str(case.id),correlation_id=correlation_id)
  return {'document_id':str(doc.id),'status':doc.status}

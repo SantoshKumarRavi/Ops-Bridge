@@ -29,6 +29,7 @@ class DispatchOutboxTests(TestCase):
         producer_factory.return_value.assert_called_once_with(
             {
                 "bootstrap.servers": "localhost:9092",
+                "security.protocol": "plaintext",
                 "enable.idempotence": True,
                 "acks": "all",
             }

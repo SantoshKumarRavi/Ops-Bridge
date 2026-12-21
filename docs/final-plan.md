@@ -1,5 +1,9 @@
 # OpsBridge: final product and architecture plan
 
+## Local research workflow
+
+The Operations dashboard links to [Research studio](research-studio.md#architecture-and-tradeoffs). This opt-in React and Express module uses a local MongoDB database for synthetic profiles and bounded studies. It owns interview responses and simulated credits separately from onboarding and outreach. PostgreSQL remains authoritative for the core product. The local workflow needs no mobile client or hosted deployment.
+
 ## Purpose
 
 Build one believable, explainable portfolio product that demonstrates practical experience across a broader hiring stack. The product is OpsBridge, a tenant-aware workforce onboarding and compliance workflow. A worker submits profile information and evidence; the system extracts document fields, checks policy, routes uncertain cases to a person, records the final decision, and can communicate with external business systems.
@@ -21,6 +25,11 @@ The strongest interview story is the complete business path and the engineering 
 flowchart LR
   Worker[Next.js worker portal] --> IdP[Keycloak OIDC]
   Ops[React operations dashboard] --> IdP
+  Ops --> WorkflowAPI[Express workflow routes]
+  WorkflowAPI --> WorkflowRuntime[FastAPI dynamic LangGraph runtime]
+  WorkflowRuntime --> DB
+  SignedEvents[Signed webhook ingress] --> WorkflowRuntime
+  SignedEvents --> Kafka
   Review[Angular compliance console] --> IdP
   Connect[Vue integration console] --> IdP
   Field[Expo field app] --> IdP
@@ -57,6 +66,7 @@ flowchart LR
 |---|---|---|
 | Worker self-service | Next.js | Worker profile and upload experience |
 | Operations overview | React + Vite | Read-heavy operational queues and summaries |
+| User-authored workflows | React graph editor + Express routes + FastAPI LangGraph | Tenant-scoped versioned graphs/runs in PostgreSQL; validated allow-listed node operators compiled from UI edges at run time; human gates for simulated external actions |
 | Compliance review | Angular | Human review and decision workflow |
 | Integration administration | Vue + Vite | Connector configuration and billing entry points |
 | Field intake | React Native + Expo | Mobile case intake, file selection, and camera capture; uses the same gateway and identity provider |
@@ -90,7 +100,7 @@ flowchart LR
 
 ### AI and human control
 
-- LLM providers are replaceable through one provider boundary. Mock mode is safe when no key is configured; OpenAI, Gemini, and Anthropic are provider options.
+- LLM providers share one server-side boundary. OpenRouter is selected when its key is present and no provider is specified. OpenAI, Gemini, Anthropic, and manual-review mode are also available.
 - Retrieval uses tenant-filtered policy chunks. Every recommendation can expose policy sources, missing fields, and review flags.
 - Deterministic validation owns expiry, required-field, confidence-threshold, and profile-name checks. The model does not make an employment decision.
 - A person makes every final approve/reject/request-changes decision. Agent execution is planning-only until a separately approved adapter is added.
@@ -99,6 +109,10 @@ flowchart LR
 ## Integrations and delivery boundaries
 
 The integration service has concrete provider adapters and configuration gates for Stripe Checkout/customer portal, Twilio WhatsApp, a Meta WhatsApp Cloud API template route, SendGrid, Google Drive, Microsoft Graph, DocuSign draft envelopes, Vapi calls, and Vodex call-trigger/transcript endpoints. Hono handles provider callback signatures. Each live provider still requires sandbox credentials, account setup, webhook registration, durable consent evidence/audit, and an end-to-end scenario check. Current Google/Microsoft/DocuSign token configuration uses supplied access tokens; a full production OAuth consent and refresh-token lifecycle is a follow-up before claiming a production-ready connector. Calls and messages must remain explicit user actions with consent and audit records.
+
+The Operations UI can author and version dynamic LangGraph workflows from a bounded node catalog. Definitions and run state are tenant-scoped in PostgreSQL; the runtime validates DAGs and compiles their submitted UI topology at each run. The sample product-review outreach flow receives signed synthetic LinkedIn-style webhook events, retrieves tenant policy, uses the configured LLM as an advisory verifier, asks a human before recording a simulated incentive, checks ledger status, and schedules a simulator-only follow-up. There is no LinkedIn OAuth/account integration, real LinkedIn message send, or external payment adapter in this flow. See [the dynamic workflow guide](workflow-builder.md) for the demo procedure and boundary.
+
+The same catalog exposes six independently executable candidate-side job application agents. Their branch contracts carry listings, fit evidence, drafts, or outcomes. Compatibility is checked in the editor and at save time. A saved run passes only the relevant listings down each branch and joins incoming outputs before running dependent nodes. The portal simulator resumes from the saved draft. PostgreSQL stores application history by tenant and actor, deduplicates retried decisions, and commits handoff results with their event receipts. The catalog uses synthetic records and has no prewired job-application graph. See [job application agents](workflow-builder.md#job-application-agents).
 
 MuleSoft is represented by an isolated APIkit process API exercise in `services/mulesoft-process-api-lab/`; it demonstrates a RAML contract, routing, forwarding to Django's case system API, and DataWeave response mapping. It is not imported or run in Anypoint Studio and is not a deployed integration layer. Vodex call-trigger and transcript routes now use the published API contract; its account-specific credentials, callbacks, and a live sandbox run remain follow-up work.
 
@@ -131,7 +145,7 @@ The repo's implementation follows vertical slices, keeping each technology attac
 
 Use Codex for bounded changes with acceptance criteria and file ownership: one vertical feature, one service owner, one contract change, then update docs and the demo script. Ask it to summarize diffs and risks before the next slice. Keep provider credentials outside prompts and logs. AI-assisted verification has started: selected service checks and frontend production builds are being run and recorded. Docker-based E2E, provider sandbox flows, cloud plans and deployment verification still require their corresponding local tools, credentials, or cloud accounts.
 
-The web frontend build is a shared CI gate exposed as `npm run build:frontends`. GitHub Actions has the Compose-backed browser workflow; Jenkins, GitLab CI, and Bitbucket Pipelines have build-only examples that use the same command. Claude Code project guidance, a reusable vertical-slice skill, a read-only reviewer, and a post-edit JSON syntax feedback hook are included alongside this Codex-oriented workflow. Auto-memory is a local Claude Code session feature and must be checked in that application. See `docs/ci-cd-labs.md`; provider-hosted execution is not claimed until those pipelines run on their own services.
+The web frontend build is a shared CI gate exposed as `npm run build:frontends`. GitHub Actions has the Compose-backed browser workflow. Jenkins, GitLab CI, and Bitbucket Pipelines have build examples that use the same command. Claude Code project guidance, a reusable vertical-slice skill, a read-only reviewer, and a post-edit JSON syntax feedback hook are included alongside this Codex-oriented workflow. Auto-memory is a local Claude Code session feature and must be checked in that application. See the [CI examples](ci-cd-labs.md) and [local integration checks](development.md#local-integration-verification) for the commands and runtime expectations.
 
 ## Interview narrative
 
@@ -141,4 +155,4 @@ For role-specific interviews, use the same product and choose one deep slice: Py
 
 ## Current repo scope and deferred verification
 
-This repo contains the product surfaces, core backend services, contracts, local environment, identity configuration, provider adapters, labs, and cloud/deployment examples described above. It is a broad portfolio implementation, so the next engineering pass should prioritize coherent end-to-end execution and correctness fixes over adding more technologies. Verification is partial: the Spring Data synthetic-screening JUnit test passes locally and is configured in CI; the no-Docker worker-to-review Playwright workflow passes in Chromium, Firefox, and WebKit with eager Celery and deterministic mock AI. The Python compile check, JSON parsing, JavaScript syntax checks, and the worker portal, careers site, Angular compliance console, Vue integration console, React operations dashboard, and frontend-patterns production builds have passed. Go telemetry handler tests with race detection, vet, and build pass in WSL Ubuntu with GCC using a temporary Go 1.27.4 toolchain; hosted CI is configured but pending. Flutter 3.50 formatting, analysis and two widget tests pass locally; Android/iOS platform projects and AppAuth callback scheme are configured, and a local Android debug APK build passes. The hosted Android CI run is pending; iOS device build/signing and OIDC flows remain unverified. Docker E2E could not run because Docker is unavailable. Provider credentials, cloud accounts, iOS platform tooling and production operations remain prerequisites for their respective end-to-end checks. Mobile OIDC requires a native build with the configured redirect scheme and a reachable issuer URL; the development header fallback is for local-only use. See `docs/development.md` for local identity setup and `docs/job-description-skill-gap.md` for the detailed verification status.
+This repo contains the product surfaces, core backend services, contracts, local environment, identity configuration, provider adapters, labs, and cloud/deployment examples described above. On 2026-12-07 the full local Compose profile set was built and started, including apps, event-consumer, identity, and observability profiles. The synthetic onboarding browser flow passed with live OpenRouter extraction; its exact case events were projected through Kafka to PostgreSQL and passed the privacy-field assertion. The dynamic UI-authored LangGraph flow passed both UI and signed-webhook API rehearsals. The latest repeat ran while OpenRouter was quota-limited and verified that the persisted graph routed provider failure to explicit human review, rejected approval without a written reason, recorded the note and manual-review basis, blocked vague claims from automatic credit, then handled ledger status, tenant isolation, idempotent events, and simulated no-reply follow-up. A prior run with OpenRouter available also passed model evaluation and eligible-claim approval. The RAG golden set passed (Recall@5 1.00, MRR 1.00, p95 0.073s, tenant isolation). All six frontend production builds, AI-runtime and Django API suites, gateway contract, compliance-console browser tests, API-client and Python lab suites, Keycloak realm validation, browser typecheck, and Mailpit alert-delivery check passed locally. The existing no-Docker worker-to-review Playwright suite passes in Chromium, Firefox, and WebKit. Optional database, messaging, search, graph, Oracle, and AWS-local adapter profiles passed synthetic writes/publishes. AutoGen and Semantic Kernel are advisory-only; with current provider quota exhausted, they return the tested HTTP 503 manual-review fallback and no tool execution. The Keycloak OIDC browser flow passed tenant claims, TOTP enrollment/repeat login, worker case creation, and compliance review access. A debug Android APK was built and inspected successfully in Docker. Hosted CI, Mule Runtime execution in Anypoint Studio, cloud deployments, iOS device build/signing and device OIDC, and credentialed external providers remain unverified. The LinkedIn connector is a simulator, outbound messages remain drafts, and reward credits are ledger simulations only. Mobile OIDC requires a native build with the configured redirect scheme and a reachable issuer URL; the development header fallback is for local use. See `docs/development.md` for repeatable commands and `docs/job-description-skill-gap.md` for detailed evidence and remaining gaps.

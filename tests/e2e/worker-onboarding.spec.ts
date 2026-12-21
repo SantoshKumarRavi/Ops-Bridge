@@ -1,4 +1,5 @@
 import { Buffer } from 'node:buffer';
+import { env } from 'node:process';
 import { expect, test } from '@playwright/test';
 
 type OnboardingCaseResponse = {
@@ -11,9 +12,9 @@ type OnboardingCaseResponse = {
   audit_events: Array<{ event_type: string; correlation_id: string }>;
 };
 
-test('worker creates a case and the mock AI fallback routes its document to human review', async ({ page }) => {
+test('worker creates a case and the document reaches human review with an audit trail', async ({ page }) => {
   const runId = `${Date.now()}-${Math.floor(Math.random() * 1_000_000)}`;
-  const apiBase = (globalThis as any).process?.env?.NEXT_PUBLIC_API_URL ?? 'http://localhost:8080/api/v1';
+  const apiBase = env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8080/api/v1';
   await page.goto('/');
 
   await expect(page.getByRole('heading', { name: 'Let’s get you ready to work.' })).toBeVisible();
@@ -46,7 +47,7 @@ test('worker creates a case and the mock AI fallback routes its document to huma
     });
     if (!response.ok()) return `HTTP ${response.status()}`;
     processedCase = await response.json() as OnboardingCaseResponse;
-    return processedCase.status;
+    return processedCase.ai_recommendation.human_decision_required && processedCase.status;
   }, { timeout: 90_000, intervals: [1000, 2000, 5000] }).toBe('review_required');
 
   expect(processedCase?.ai_recommendation).toMatchObject({
@@ -54,7 +55,7 @@ test('worker creates a case and the mock AI fallback routes its document to huma
     human_decision_required: true,
   });
   expect(processedCase?.documents).toHaveLength(1);
-  expect(processedCase?.documents[0].status).toBe('review_required');
+  expect(['processed', 'review_required']).toContain(processedCase?.documents[0].status);
 
   const events = processedCase?.audit_events ?? [];
   const uploadEvent = events.find((event) => event.event_type === 'document.received');

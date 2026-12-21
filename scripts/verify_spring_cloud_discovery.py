@@ -5,8 +5,8 @@ from __future__ import annotations
 import argparse
 import json
 import time
+from http.client import HTTPException
 from typing import Any, Callable
-from urllib.error import URLError
 from urllib.request import urlopen
 
 
@@ -22,7 +22,7 @@ def wait_until(label: str, probe: Callable[[], Any], ready: Callable[[Any], bool
             result = probe()
             if ready(result):
                 return result
-        except (URLError, TimeoutError, json.JSONDecodeError) as error:
+        except (OSError, HTTPException, json.JSONDecodeError) as error:
             last_error = error
         time.sleep(1)
     raise TimeoutError(f"Timed out waiting for {label}; last error: {last_error}")
@@ -32,7 +32,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config-url", default="http://localhost:8888")
     parser.add_argument("--registry-url", default="http://localhost:8761")
-    parser.add_argument("--caller-url", default="http://localhost:8090")
+    parser.add_argument("--caller-url", default="http://localhost:8094")
     args = parser.parse_args()
 
     wait_until("Config Server health", lambda: get_json(f"{args.config_url}/actuator/health"), lambda item: item.get("status") == "UP")

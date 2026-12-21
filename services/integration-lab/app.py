@@ -51,18 +51,16 @@ def elastic_upsert(record:Record,x_tenant_id:str|None=Header(default=None)):
  tenant=tenant_or_fail(x_tenant_id)
  try:
   from elasticsearch import Elasticsearch
-  es=Elasticsearch(os.getenv('ELASTICSEARCH_URL','http://localhost:9200'));es.index(index='opsbridge-records',id=f'{tenant}:{record.key}',document=base_record(tenant,record));return {'adapter':'elasticsearch','key':record.key,'stored':True}
+  es=Elasticsearch(os.getenv('ELASTICSEARCH_URL','http://localhost:9200'));document=base_record(tenant,record);document.pop('_id',None);es.index(index='opsbridge-records',id=f'{tenant}:{record.key}',document=document);return {'adapter':'elasticsearch','key':record.key,'stored':True}
  except Exception as exc:raise HTTPException(503,'Elasticsearch adapter unavailable or write failed.') from exc
 
-@app.post('/v1/adapters/{graph}/upsert')
-def graph_upsert(graph:str,record:Record,x_tenant_id:str|None=Header(default=None)):
+@app.post('/v1/adapters/redis/upsert')
+def redis_upsert(record:Record,x_tenant_id:str|None=Header(default=None)):
  tenant=tenant_or_fail(x_tenant_id)
- if graph not in {'neo4j','memgraph'}:raise HTTPException(404,'Unknown graph adapter.')
  try:
-  from neo4j import GraphDatabase
-  uri=os.getenv('NEO4J_URI' if graph=='neo4j' else 'MEMGRAPH_URI',f'bolt://localhost:{7687 if graph=="neo4j" else 7688}');auth=(os.getenv('NEO4J_USER','neo4j'),os.getenv('NEO4J_PASSWORD','local-only-password')) if graph=='neo4j' else None
-  driver=GraphDatabase.driver(uri,auth=auth);driver.execute_query('MERGE (r:OpsRecord {tenantId:$tenant, key:$key}) SET r.payload=$payload, r.updatedAt=$updatedAt',tenant=tenant,key=record.key,payload=json.dumps(record.data),updatedAt=datetime.now(timezone.utc).isoformat());driver.close();return {'adapter':graph,'key':record.key,'stored':True}
- except Exception as exc:raise HTTPException(503,f'{graph} adapter unavailable or write failed.') from exc
+  import redis
+  client=redis.Redis.from_url(os.getenv('REDIS_URL','redis://localhost:6379/2'),decode_responses=True,socket_connect_timeout=2);key=f'opsbridge:{tenant}:record:{record.key}';client.set(key,json.dumps(record.data),ex=86400);return {'adapter':'redis','key':record.key,'ttlSeconds':86400,'stored':True}
+ except Exception as exc:raise HTTPException(503,'Redis adapter unavailable or write failed.') from exc
 
 @app.post('/v1/adapters/oracle/upsert')
 def oracle_upsert(record:Record,x_tenant_id:str|None=Header(default=None)):
@@ -77,13 +75,15 @@ def oracle_upsert(record:Record,x_tenant_id:str|None=Header(default=None)):
   conn.commit();conn.close();return {'adapter':'oracle','key':record.key,'stored':True}
  except Exception as exc:raise HTTPException(503,'Oracle adapter unavailable or write failed.') from exc
 
-@app.post('/v1/adapters/redis/upsert')
-def redis_upsert(record:Record,x_tenant_id:str|None=Header(default=None)):
+@app.post('/v1/adapters/{graph}/upsert')
+def graph_upsert(graph:str,record:Record,x_tenant_id:str|None=Header(default=None)):
  tenant=tenant_or_fail(x_tenant_id)
+ if graph not in {'neo4j','memgraph'}:raise HTTPException(404,'Unknown graph adapter.')
  try:
-  import redis
-  client=redis.Redis.from_url(os.getenv('REDIS_URL','redis://localhost:6379/2'),decode_responses=True,socket_connect_timeout=2);key=f'opsbridge:{tenant}:record:{record.key}';client.set(key,json.dumps(record.data),ex=86400);return {'adapter':'redis','key':record.key,'ttlSeconds':86400,'stored':True}
- except Exception as exc:raise HTTPException(503,'Redis adapter unavailable or write failed.') from exc
+  from neo4j import GraphDatabase
+  uri=os.getenv('NEO4J_URI' if graph=='neo4j' else 'MEMGRAPH_URI',f'bolt://localhost:{7687 if graph=="neo4j" else 7688}');auth=(os.getenv('NEO4J_USER','neo4j'),os.getenv('NEO4J_PASSWORD','local-only-password')) if graph=='neo4j' else None
+  driver=GraphDatabase.driver(uri,auth=auth);driver.execute_query('MERGE (r:OpsRecord {tenantId:$tenant, key:$key}) SET r.payload=$payload, r.updatedAt=$updatedAt',tenant=tenant,key=record.key,payload=json.dumps(record.data),updatedAt=datetime.now(timezone.utc).isoformat());driver.close();return {'adapter':graph,'key':record.key,'stored':True}
+ except Exception as exc:raise HTTPException(503,f'{graph} adapter unavailable or write failed.') from exc
 
 @app.post('/v1/adapters/kafka/publish')
 def kafka_publish(record:Record,x_tenant_id:str|None=Header(default=None)):
@@ -120,6 +120,7 @@ def aws_notify(service:str,record:Record,x_tenant_id:str|None=Header(default=Non
   client=boto3.client(service,region_name=os.getenv('AWS_REGION','ap-south-1'),endpoint_url=os.getenv('AWS_ENDPOINT_URL') or None);body=json.dumps(base_record(tenant,record))
   if service=='sqs':
    queue=os.getenv('SQS_QUEUE_URL');
+   if not queue and (queue_name:=os.getenv('SQS_QUEUE_NAME')):queue=client.get_queue_url(QueueName=queue_name)['QueueUrl']
    if not queue:raise ValueError('SQS_QUEUE_URL is required.')
    result=client.send_message(QueueUrl=queue,MessageBody=body,MessageAttributes={'tenantId':{'DataType':'String','StringValue':tenant}});return {'adapter':'sqs','messageId':result['MessageId']}
   topic=os.getenv('SNS_TOPIC_ARN')

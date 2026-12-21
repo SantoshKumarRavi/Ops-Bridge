@@ -1,2 +1,2 @@
-mcp[cli]
+mcp[cli]>=1.9,<2
 httpx

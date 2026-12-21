@@ -8,6 +8,7 @@ import json
 import os
 from datetime import datetime, timezone
 from pathlib import Path
+from uuid import UUID
 
 
 EXPECTED_EVENTS = {
@@ -19,13 +20,7 @@ EXPECTED_EVENTS = {
 QUERY = """
 SELECT event_type || '=' || count(*)
 FROM consumed_domain_events
-WHERE tenant_id = 'demo-tenant'
-  AND event_type IN (
-    'case.created',
-    'document.received',
-    'document.processed',
-    'case.ai_recommendation_updated'
-  )
+WHERE tenant_id = 'demo-tenant' {case_filter}
 GROUP BY event_type;
 """
 PRIVACY_QUERY = """
@@ -51,11 +46,18 @@ def query_postgres(sql: str) -> subprocess.CompletedProcess[str]:
 
 
 def main() -> None:
+    expected_events = EXPECTED_EVENTS.copy()
+    case_id = None
+    if case_report := os.getenv('DEMO_CASE_REPORT_PATH'):
+        case_id = str(UUID(json.loads(Path(case_report).read_text(encoding='utf-8'))['caseId']))
+        expected_events.add('case.changes_requested')
+    # The event projection stores the source case identifier as aggregate_id.
+    case_filter = f"AND aggregate_id = '{case_id}'" if case_id else ''
     deadline = time.monotonic() + 180
     last_error = "projection table is not ready"
     observed: dict[str, int] = {}
     while time.monotonic() < deadline:
-        result = query_postgres(QUERY)
+        result = query_postgres(QUERY.format(case_filter=case_filter))
         if result.returncode == 0:
             observed = {
                 name: int(count)
@@ -63,7 +65,7 @@ def main() -> None:
                 if "=" in row
                 for name, count in [row.strip().split("=", 1)]
             }
-            if all(observed.get(event, 0) > 0 for event in EXPECTED_EVENTS):
+            if all(observed.get(event, 0) > 0 for event in expected_events):
                 break
             last_error = f"expected all workflow events; observed {observed}"
         else:
@@ -87,6 +89,7 @@ def main() -> None:
                 "status": "passed",
                 "verifiedAt": datetime.now(timezone.utc).isoformat(),
                 "tenantId": "demo-tenant",
+                "caseId": case_id,
                 "projectedEventCounts": observed,
                 "disallowedSummaryFieldRows": leaked_rows,
                 "disallowedSummaryFields": ["email", "phone", "ssn", "documentId"],

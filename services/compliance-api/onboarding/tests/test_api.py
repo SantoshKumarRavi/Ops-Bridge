@@ -95,6 +95,18 @@ class ComplianceApiTests(TestCase):
         payload.update(overrides)
         return self.client.post("/api/v1/cases", payload, format="json")
 
+    @patch('onboarding.views.process_document.delay')
+    def test_upload_cannot_reopen_a_final_case(self, dispatch):
+        case_id = self.create_case().data['id']
+        self.client.post(f'/api/v1/cases/{case_id}/decision', {'decision': 'approve', 'reason': 'Synthetic review'}, format='json')
+        document = SimpleUploadedFile('identity.txt', b'Synthetic identity', content_type='text/plain')
+        response = self.client.post(f'/api/v1/cases/{case_id}/documents', {'file': document}, format='multipart')
+
+        self.assertEqual(response.status_code, 409)
+        self.assert_contract_response('/cases/{caseId}/documents', 'post', 409, response.data)
+        self.assertFalse(CaseDocument.objects.filter(case_id=case_id).exists())
+        dispatch.assert_not_called()
+
     def voice_contact_payload(self, **overrides):
         payload = {
             "phoneNumber": "+15551234567",

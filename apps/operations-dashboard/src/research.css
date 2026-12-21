@@ -1,0 +1,273 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #f5f7f6;
+  color: #15332e;
+  font:
+    15px/1.5 "Segoe UI",
+    sans-serif;
+}
+.studio {
+  display: grid;
+  grid-template-columns: 245px 1fr;
+  min-height: 100vh;
+}
+aside {
+  background: #102e29;
+  color: white;
+  padding: 30px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.logo,
+.actions,
+.row,
+.top,
+button,
+nav,
+.theme {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.logo {
+  font-weight: 700;
+  font-size: 22px;
+  padding-left: 9px;
+}
+.logo svg {
+  color: #8de0bc;
+}
+aside p,
+footer {
+  color: #acccc2;
+  font-size: 11px;
+  letter-spacing: 1.4px;
+  padding-left: 10px;
+}
+footer {
+  margin-top: auto;
+  padding-top: 45px;
+  letter-spacing: 0.3px;
+  font-size: 12px;
+}
+button {
+  border: 0;
+  cursor: pointer;
+  background: #096750;
+  color: white;
+  padding: 12px 18px;
+  border-radius: 9px;
+  font:
+    600 14px "Segoe UI",
+    sans-serif;
+}
+button:hover {
+  filter: brightness(1.13);
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+aside button {
+  display: block;
+  background: transparent;
+  text-align: left;
+  overflow-wrap: anywhere;
+  padding: 13px;
+}
+aside button:hover,
+.chosen {
+  background: #234a42;
+}
+aside small {
+  color: #b6d4ca;
+}
+.new {
+  display: flex;
+  justify-content: center;
+  background: #a0edc8;
+  color: #133e30;
+  margin-bottom: 15px;
+}
+main {
+  width: min(91%, 970px);
+  margin: 32px auto 80px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.row,
+.top {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.top {
+  font-size: 13px;
+  color: #536863;
+  padding-bottom: 21px;
+  border-bottom: 1px solid #dae5df;
+  margin-bottom: 30px;
+}
+.badge {
+  border-radius: 40px;
+  color: #16624f;
+  background: #ddf4e9;
+  font-weight: 600;
+  padding: 6px 13px;
+  font-size: 13px;
+}
+h1 {
+  font-size: 32px;
+  letter-spacing: -1px;
+  margin: 0;
+}
+h2 {
+  font-size: 19px;
+  margin: 0 0 12px;
+}
+h3 {
+  font-size: 17px;
+  font-weight: 600;
+  margin: 10px 0 20px;
+}
+main p,
+small {
+  color: #536863;
+  margin: 5px 0 12px;
+}
+small {
+  display: block;
+  font-size: 13px;
+}
+article,
+.stats {
+  background: white;
+  border: 1px solid #dde7e2;
+  border-radius: 16px;
+  padding: 26px 30px;
+  margin-top: 22px;
+  box-shadow: 0 3px 9px #1b413806;
+}
+label {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 20px;
+}
+input,
+textarea,
+select {
+  font:
+    400 15px/1.5 "Segoe UI",
+    sans-serif;
+  display: block;
+  width: 100%;
+  margin-top: 7px;
+  color: #16362e;
+  background: white;
+  padding: 11px 12px;
+  border: 1px solid #c9d8d3;
+  border-radius: 8px;
+}
+textarea {
+  min-height: 88px;
+  resize: vertical;
+}
+input:focus,
+select:focus,
+textarea:focus {
+  outline: 2px solid #168360;
+}
+.grid {
+  display: grid;
+  grid-template-columns: 1.45fr 1.2fr 1fr 1fr;
+  gap: 18px;
+}
+.stats {
+  background: #e0f3eb;
+  font-size: 14px;
+  color: #3b6055;
+}
+.stats strong {
+  display: block;
+  color: #103930;
+  font-size: 28px;
+}
+nav {
+  margin-top: 20px;
+  border-bottom: 1px solid #ceddd7;
+  flex-wrap: wrap;
+}
+nav button {
+  background: transparent;
+  color: #536863;
+  padding: 15px;
+  border-radius: 0;
+  border-bottom: 3px solid transparent;
+}
+nav .active {
+  border-color: #107d5f;
+  color: #096750;
+}
+.prompt,
+.soft {
+  background: #edf4f1;
+  color: #174d3e;
+}
+.prompt {
+  padding: 20px;
+  margin: 15px 0;
+  border-radius: 10px;
+}
+blockquote {
+  margin: 12px 0 20px;
+  padding-left: 15px;
+  border-left: 3px solid #70bba3;
+  white-space: pre-wrap;
+}
+progress {
+  width: 100%;
+  height: 10px;
+  accent-color: #107d5f;
+}
+.theme {
+  display: grid;
+  grid-template-columns: 110px 1fr 30px;
+  margin-top: 12px;
+}
+[role="alert"] {
+  color: #934300;
+  background: #fff0d6;
+  padding: 12px;
+  margin-bottom: 12px;
+  border-radius: 9px;
+}
+@media (max-width: 920px) {
+  .grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .studio {
+    grid-template-columns: 200px 1fr;
+  }
+  article {
+    padding: 18px;
+  }
+}
+@media (max-width: 700px) {
+  .studio {
+    display: block;
+  }
+  aside {
+    max-height: 215px;
+    overflow: auto;
+  }
+  footer {
+    display: none;
+  }
+  nav button {
+    padding: 8px 2px;
+  }
+}

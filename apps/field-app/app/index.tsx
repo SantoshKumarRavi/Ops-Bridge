@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react';
-import { Alert, Image, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Image, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useOpsBridgeMobileAuth } from '../src/auth';
 
-const API = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8080/api/v1';
+const API = process.env.EXPO_PUBLIC_API_URL ?? `http://${Platform.OS === 'android' ? '10.0.2.2' : 'localhost'}:8080/api/v1`;
 type UploadAsset = { uri: string; name: string; mimeType?: string };
 
 export default function Home() {

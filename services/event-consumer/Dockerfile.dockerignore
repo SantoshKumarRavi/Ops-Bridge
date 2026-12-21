@@ -1,0 +1,9 @@
+**
+!services/
+!services/event-consumer/
+!services/event-consumer/*.py
+!services/event-consumer/requirements.txt
+!packages/
+!packages/contracts/
+!packages/contracts/events/
+!packages/contracts/events/*.json

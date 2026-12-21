@@ -1,24 +1,55 @@
 import 'zone.js';
 import { CommonModule } from '@angular/common';
-import { Component, signal } from '@angular/core';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { createOpsBridgeAuth } from '../../../packages/auth-client/src/index';
 import { createOpsBridgeClient, type CaseDecisionInput, type OnboardingCase } from '@opsbridge/api-client';
 
 const API = 'http://localhost:8080/api/v1';
-const auth = createOpsBridgeAuth({ url: (window as any).__OPSBRIDGE_KEYCLOAK_URL__, realm: 'opsbridge', clientId: 'opsbridge-compliance', tenantFallback: 'demo-tenant' });
+let auth = createOpsBridgeAuth({tenantFallback: 'demo-tenant'});
 const api = createOpsBridgeClient({ baseUrl: API, getHeaders: () => auth.headers() });
-interface ReviewCase { id: string; name: string; role: string; issue: string; status: string }
+interface ReviewCase { record: OnboardingCase; issue: string }
+
+function textItems(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+}
 
 @Component({
   selector: 'opsbridge-root', standalone: true, imports: [CommonModule],
   template: `
     <div class="layout">
-      <aside><h2><i>O</i> opsbridge</h2><p>COMPLIANCE</p><a class="active">Review queue</a><a>Policies</a><a>Audit log</a><a>Organization</a><footer><b>DEMO WORKSPACE</b><br>Compliance team</footer></aside>
+      <aside><h2><i>O</i> opsbridge</h2><p>COMPLIANCE</p><a class="active" href="/" aria-current="page">Review queue</a><a href="http://localhost:5173">Operations overview</a><footer><b>DEMO WORKSPACE</b><br>Compliance team</footer></aside>
       <main>
         <header><div><small>WORKFORCE / COMPLIANCE</small><h1>Review queue</h1></div><button (click)="refresh()">Refresh queue</button></header>
-        <section class="summary"><article><small>OPEN REVIEWS</small><b>{{cases().length}}</b></article><article><small>POLICY EXCEPTIONS</small><b>{{exceptions()}}</b></article><article><small>AVERAGE AGE</small><b>—</b></article></section>
-        <section class="panel"><h2>Cases requiring your attention</h2><p>AI suggestions are advisory. Review source evidence before deciding.</p><div class="case" *ngFor="let c of cases()"><div><b>{{c.name}}</b><small>{{c.role}} · {{c.id}}</small></div><span>{{c.issue}}</span><button (click)="decide(c,'approve')">Approve</button><button class="secondary" (click)="decide(c,'request_changes')">Request changes</button></div><div class="empty" *ngIf="cases().length===0">No cases are awaiting review.</div></section>
+        <section class="summary"><article><small>OPEN REVIEWS</small><b>{{total() ?? '—'}}</b></article></section>
+        <section class="panel">
+          <h2>Cases requiring your attention</h2><p>AI suggestions are advisory. Review source evidence before deciding.</p>
+          <div class="empty" *ngIf="queueError()" role="alert">{{queueError()}}</div>
+          <div class="empty" *ngIf="total() === undefined && !queueError()" role="status">Loading review queue…</div>
+          <div class="case" *ngFor="let c of cases(); trackBy: caseId">
+            <div><b>{{c.record.worker_name}}</b><small>{{c.record.role || 'Unspecified role'}} · {{c.record.id}}</small></div>
+            <span>{{c.issue}}</span>
+            <button [disabled]="saving()" (click)="decide(c,'approve')">Approve</button>
+            <button class="secondary" [disabled]="saving()" (click)="decide(c,'request_changes')">Request changes</button>
+            <button class="secondary" [disabled]="saving()" (click)="decide(c,'reject')">Reject</button>
+            <details class="evidence">
+              <summary>Review evidence</summary>
+              <p *ngIf="advisory(c.record) as step"><b>Suggested action</b> · {{step}}</p>
+              <p *ngFor="let source of policySources(c.record)"><b>Policy source</b> · {{source}}</p>
+              <p *ngFor="let issue of policyIssues(c.record)">{{issue}}</p>
+              <div *ngFor="let document of c.record.documents" class="document">
+                <b>{{document.original_name}}</b>
+                <p>{{document.document_type.replaceAll('_', ' ')}} · {{document.status.replaceAll('_', ' ')}} · {{document.confidence | percent}} extraction confidence</p>
+                <p *ngIf="provider(c.record, document.id) as model"><b>Extraction provider</b> · {{model}}</p>
+                <dl *ngIf="document.extracted_fields | keyvalue as fields">
+                  <ng-container *ngFor="let field of fields"><dt>{{field.key.replaceAll('_', ' ')}}</dt><dd>{{formatField(field.value)}}</dd></ng-container>
+                </dl>
+                <p *ngFor="let warning of document.warnings">{{warning}}</p>
+              </div>
+            </details>
+          </div>
+          <div class="empty" *ngIf="total() === 0 && !queueError()">No cases are awaiting review.</div>
+        </section>
 
         <section class="panel voice-panel">
           <h2>Voice contact consent and suppression</h2>
@@ -45,11 +76,16 @@ interface ReviewCase { id: string; name: string; role: string; issue: string; st
       </main>
     </div>`,
   styles: [`
+    aside a{text-decoration:none}.evidence{flex-basis:100%;padding:10px 12px;background:#f5f8f6;border-radius:6px}.evidence summary{cursor:pointer;font-weight:600}.evidence .document{margin-top:12px;padding-top:12px;border-top:1px solid #e4ebe6}.evidence dl{display:grid;grid-template-columns:max-content 1fr;gap:5px 15px}.evidence dt{font-weight:600}.evidence dd{margin:0;overflow-wrap:anywhere}.case button:disabled{opacity:.6;cursor:wait}
     *{box-sizing:border-box}body{margin:0;font-family:Arial;color:#18302a;background:#f5f8f6}.layout{display:grid;grid-template-columns:230px 1fr;min-height:100vh}aside{background:#112d27;color:#e5f0e9;padding:24px 20px;display:flex;flex-direction:column}aside h2{font-size:17px;margin:0 0 38px}i{font-style:normal;color:#16382c;background:#c5ef90;border-radius:7px;padding:7px;margin-right:6px}aside p,small{font-size:10px;letter-spacing:.08em;color:#53665b}aside p{color:#b6c7be}aside a{padding:12px;border-radius:6px;color:#c5d4cc;font-size:13px}.active{background:#27473c;color:#cff7a7}aside footer{margin-top:auto;font-size:11px;line-height:1.8;color:#b6c7be}main{padding:38px 5vw;max-width:1500px}header{display:flex;justify-content:space-between;align-items:center}h1{font-size:26px;margin:6px 0 20px}button{border:0;background:#183c33;color:#e7ffd8;padding:10px 14px;border-radius:6px;cursor:pointer}.secondary{background:#f0f3f1;color:#52675c}.summary{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:10px 0 20px}.summary article,.panel{background:white;border:1px solid #e4ebe6;border-radius:9px;padding:18px}.summary small,.summary b{display:block}.summary b{font-size:24px;margin-top:8px}.panel{margin-bottom:16px}.panel h2{font-size:16px;margin-top:0}.panel p{font-size:12px;color:#586b60}.case{display:flex;flex-wrap:wrap;gap:10px;align-items:center;border-top:1px solid #edf1ee;padding:14px 0;font-size:12px}.case>div{flex:1;min-width:150px}.case small{display:block;margin-top:5px;letter-spacing:0}.case span{color:#78551f;min-width:150px}.empty,.disclaimer{font-size:12px;color:#56695d;padding:14px 0}.disclaimer{color:#4f6958}.toast{background:#edf7ed;color:#376a42;padding:12px;margin-top:15px;border-radius:7px;font-size:12px}.voice-panel form{display:grid;gap:14px;max-width:800px}.form-row{display:grid;grid-template-columns:1fr 1fr;gap:14px}.voice-panel label{display:grid;gap:6px;color:#42594e;font-size:12px;font-weight:600}.voice-panel input:not([type=checkbox]),.voice-panel select{width:100%;border:1px solid #cdd9d1;border-radius:6px;padding:10px;font:inherit;color:#18302a}.voice-panel .check{display:flex;align-items:center;gap:8px}.actions{display:flex;gap:8px;flex-wrap:wrap}.result{font-weight:700;color:#28583a}.note{border-top:1px solid #edf1ee;padding-top:12px}@media(max-width:700px){.layout{grid-template-columns:1fr}aside{display:none}main{padding:24px 14px}.case button{flex:1}.form-row{grid-template-columns:1fr}}
   `],
 })
 class App {
   cases = signal<ReviewCase[]>([]);
+  total = signal<number | undefined>(undefined);
+  queueError = signal('');
+  saving = signal(false);
+  private loading = false;
   message = signal('');
   phoneNumber = signal('');
   consentStatus = signal<'unknown' | 'granted' | 'revoked'>('unknown');
@@ -60,19 +96,63 @@ class App {
   suppressionReason = signal('');
   eligibility = signal('');
 
-  constructor() { void this.refresh(); }
-  exceptions() { return this.cases().filter(c => c.issue !== 'Awaiting document review').length; }
+  constructor() {
+    const refreshVisible = () => { if (!document.hidden && !this.saving()) void this.refresh(); };
+    const timer = window.setInterval(refreshVisible, 8000);
+    window.addEventListener('focus', refreshVisible);
+    inject(DestroyRef).onDestroy(() => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refreshVisible);
+    });
+    void this.refresh();
+  }
+
+  caseId(_index: number, item: ReviewCase) { return item.record.id; }
+
+  advisory(record: OnboardingCase) {
+    const recommendation: Record<string, unknown> = record.ai_recommendation ?? {};
+    const step = recommendation.suggested_next_step;
+    return typeof step === 'string' ? step.replaceAll('_', ' ') : '';
+  }
+
+  policySources(record: OnboardingCase) { return textItems(record.ai_recommendation?.policy_sources); }
+
+  policyIssues(record: OnboardingCase) {
+    const explanation = record.ai_recommendation?.explanation as {
+      missing_fields?: {document: string; field: string}[];
+      missing_documents?: string[];
+      review_flags?: {document: string; reason: string}[];
+    } | undefined;
+    return [
+      ...textItems(explanation?.missing_documents).map(kind => `Missing ${kind.replaceAll('_', ' ')} document`),
+      ...(explanation?.missing_fields ?? []).map(issue => `${issue.document.replaceAll('_', ' ')} · Missing ${issue.field.replaceAll('_', ' ')}`),
+      ...(explanation?.review_flags ?? []).map(flag => `${flag.document.replaceAll('_', ' ')} · ${flag.reason}`),
+    ];
+  }
+
+  provider(record: OnboardingCase, documentId: string) {
+    const details = record.audit_events?.slice().reverse().find(event => event.event_type === 'document.processed' && event.details.document_id === documentId)?.details;
+    if (typeof details?.provider !== 'string') return '';
+    return typeof details.model === 'string' && details.model !== 'none' ? `${details.provider} · ${details.model}` : details.provider;
+  }
+
+  formatField(value: unknown) { return typeof value === 'string' ? value : JSON.stringify(value); }
 
   async refresh() {
+    if (this.loading) return;
+    this.loading = true;
     try {
       const data = await api.listCases({ status: 'review_required' });
       this.cases.set(data.items.map((row: OnboardingCase) => {
         const warning = row.documents.flatMap(document => document.warnings ?? []).find((value): value is string => typeof value === 'string');
-        return { id: row.id, name: row.worker_name, role: row.role || 'Unspecified role', issue: warning ?? 'Awaiting document review', status: row.status };
+        return { record: row, issue: warning ?? 'Awaiting document review' };
       }));
-      this.message.set('Queue refreshed from the compliance service.');
+      this.total.set(data.total);
+      this.queueError.set('');
     } catch {
-      this.message.set('The compliance service is unavailable. Start the local services to load the queue.');
+      this.queueError.set('The compliance service is unavailable. Try refreshing the queue.');
+    } finally {
+      this.loading = false;
     }
   }
 
@@ -133,19 +213,41 @@ class App {
   }
 
   async decide(c: ReviewCase, decision: CaseDecisionInput['decision']) {
-    const reason = window.prompt(decision === 'approve' ? 'Record the approval reason:' : 'Record why changes are needed:');
+    const reason = window.prompt('Record the reason for this decision:');
     if (!reason?.trim()) return;
+    this.saving.set(true);
     try {
-      await api.decideCase(c.id, { decision, reason });
-      this.message.set(`Decision recorded for ${c.name}.`);
+      await api.decideCase(c.record.id, { decision, reason });
+      this.cases.update(items => items.filter(item => item.record.id !== c.record.id));
+      this.total.update(total => total === undefined ? undefined : Math.max(0, total - 1));
+      this.message.set(`Decision recorded for ${c.record.worker_name}.`);
       await this.refresh();
     } catch (error) {
       this.message.set(error instanceof Error ? error.message : 'Could not record the decision.');
+    } finally {
+      this.saving.set(false);
     }
   }
 }
 
-void auth.initialize().then(() => bootstrapApplication(App)).catch(error => {
+async function bootstrap() {
+  const manualOidc = new URLSearchParams(location.search).get('auth') === 'oidc';
+  let issuer = manualOidc ? 'http://localhost:8081/realms/opsbridge' : '';
+  if (!issuer) {
+    try {
+      const response = await fetch(new URL('/health', API), {signal: AbortSignal.timeout(2000)});
+      if (response.ok) issuer = (await response.json()).oidc_issuer ?? '';
+    } catch {
+      // The review screen reports gateway failures and can refresh when it comes back.
+    }
+  }
+  const realmPath = issuer.match(/^(https?:\/\/.+)\/realms\/([^/]+)\/?$/);
+  if (realmPath) auth = createOpsBridgeAuth({url: realmPath[1], realm: realmPath[2], clientId: 'opsbridge-compliance', tenantFallback: 'demo-tenant'});
+  await auth.initialize();
+  await bootstrapApplication(App);
+}
+
+void bootstrap().catch(error => {
   console.error('Identity provider could not be initialized.', error);
   document.querySelector('opsbridge-root')!.textContent = 'Sign-in service is unavailable.';
 });

@@ -3,7 +3,7 @@ djangorestframework
 django-cors-headers
 psycopg[binary]
 dj-database-url
-celery[amqp,redis]
+celery[redis]
 django-storages[s3]
 boto3
 Pillow

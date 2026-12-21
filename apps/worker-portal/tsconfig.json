@@ -29,7 +29,11 @@
     ".next/dev/types/**/*.ts",
     "**/*.mts",
     "**/*.ts",
-    "**/*.tsx"
+    "**/*.tsx",
+    "e2e-dist-50616/types/**/*.ts",
+    "e2e-dist-50616/dev/types/**/*.ts",
+    "e2e-dist-58297/types/**/*.ts",
+    "e2e-dist-58297/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"

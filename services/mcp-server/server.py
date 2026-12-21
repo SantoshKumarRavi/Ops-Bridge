@@ -14,15 +14,16 @@ def request_headers():
     return headers
 
 @mcp.tool()
-def list_onboarding_cases(status:str|None=None,limit:int=20)->dict:
-    """List cases visible to the configured OpsBridge tenant. This tool is read-only."""
+def list_onboarding_cases(status:str|None=None,limit:int=20,cursor:str|None=None)->dict:
+    """List one page of cases for the configured tenant. Pass next_cursor to continue."""
     if not 1<=limit<=100:raise ValueError('limit must be from 1 to 100')
-    params={'status':status} if status else {}
+    if cursor is not None and (not cursor or len(cursor)>4096):raise ValueError('cursor is invalid')
+    params={'limit':limit}
+    if status:params['status']=status
+    if cursor:params['cursor']=cursor
     try:
         with httpx.Client(timeout=10) as client:
-            response=client.get(f'{GATEWAY}/cases',headers=request_headers(),params=params);response.raise_for_status();data=response.json()
-        data['items']=data.get('items',[])[:limit]
-        return data
+            response=client.get(f'{GATEWAY}/cases',headers=request_headers(),params=params);response.raise_for_status();return response.json()
     except httpx.HTTPError as exc:return {'error':'OpsBridge API is unavailable or denied this request.','reason':type(exc).__name__}
 
 @mcp.tool()

@@ -9,10 +9,10 @@ This lab demonstrates MuleSoft APIkit's contract-first REST routing and a proces
 
 ## Import and run in Anypoint Studio
 
-MuleSoft's documented workflow requires Anypoint Studio or Anypoint Code Builder and Mule Runtime 4. Import this lab as a Mule project, add the HTTP Connector and APIkit for REST module through Studio's dependency/module tooling, then scaffold or compare the APIkit flows from the RAML contract. Configure these properties using local, non-production values:
+Package from this directory with `mvn -B package` using JDK 17. The project includes the APIkit and HTTP Connector dependencies. For a runtime check, import the Maven project into Anypoint Studio with Mule Runtime 4.9.11 or compatible, and configure these local properties:
 
 ```properties
-http.port=8081
+http.port=8180
 compliance.protocol=HTTP
 compliance.host=localhost
 compliance.port=8001
@@ -25,9 +25,9 @@ Example request through an authenticated local setup:
 
 ```http
 GET /api/v1/cases/{caseId}/summary HTTP/1.1
-Host: localhost:8081
+Host: localhost:8180
 Authorization: Bearer <development-access-token>
 X-Tenant-Id: demo-tenant
 ```
 
-The sample has not been imported into Anypoint Studio, dependency versions have not been selected by Studio, and Mule Runtime/MUnit checks have not run. Follow the official [APIkit overview](https://docs.mulesoft.com/apikit/latest/), [REST APIkit configuration reference](https://docs.mulesoft.com/apikit/latest/apikit-4-xml-reference), and [build/implement/test walkthrough](https://docs.mulesoft.com/apikit/latest/apikit-4-implement-rest-api) when importing it.
+Follow the official [APIkit overview](https://docs.mulesoft.com/apikit/latest/), [REST APIkit configuration reference](https://docs.mulesoft.com/apikit/latest/apikit-4-xml-reference), and [build/implement/test walkthrough](https://docs.mulesoft.com/apikit/latest/apikit-4-implement-rest-api) when importing it.

@@ -83,8 +83,10 @@ class DocumentUpload(APIView):
   digest=hashlib.sha256();
   for chunk in uploaded.chunks():digest.update(chunk)
   uploaded.seek(0)
-  doc=CaseDocument.objects.create(tenant_id=tenant_id,case=case,document_type=doc_type,file=uploaded,original_name=os.path.basename(uploaded.name)[:255],mime_type=uploaded.content_type,size_bytes=uploaded.size,sha256=digest.hexdigest())
   with transaction.atomic():
+   case=OnboardingCase.objects.select_for_update().get(pk=case.id,tenant_id=tenant_id)
+   if case.status in {'approved','rejected'}:return Response({'error':'This case already has a final decision.'},status=409)
+   doc=CaseDocument.objects.create(tenant_id=tenant_id,case=case,document_type=doc_type,file=uploaded,original_name=os.path.basename(uploaded.name)[:255],mime_type=uploaded.content_type,size_bytes=uploaded.size,sha256=digest.hexdigest())
    case.status='processing';case.version+=1;case.save(update_fields=['status','version','updated_at'])
    AuditEvent.objects.create(tenant_id=tenant_id,case=case,actor_id=request.headers.get('X-Actor-Id','local-demo-user'),event_type='document.received',details={'document_id':str(doc.id),'document_type':doc_type,'sha256':doc.sha256},correlation_id=request.correlation_id)
    EventOutbox.objects.create(tenant_id=tenant_id,event_type='document.received',aggregate_id=str(case.id),payload={'documentId':str(doc.id),'documentType':doc_type,'correlationId':request.correlation_id})

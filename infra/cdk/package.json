@@ -1,1 +1,1 @@
-{"name":"opsbridge-cdk-lab","version":"1.0.0","private":true,"scripts":{"synth":"cdk synth"},"dependencies":{"aws-cdk-lib":"latest","constructs":"latest"},"devDependencies":{"aws-cdk":"latest","ts-node":"latest","typescript":"latest"}}
+{"name":"opsbridge-cdk-lab","version":"1.0.0","private":true,"scripts":{"synth":"cdk synth"},"dependencies":{"aws-cdk-lib":"latest","constructs":"latest","opsbridge-workspace":"file:../.."},"devDependencies":{"aws-cdk":"latest","tsx":"^4.20.6","typescript":"^6.0.3"}}

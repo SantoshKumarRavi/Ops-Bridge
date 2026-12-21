@@ -1,5 +1,7 @@
 # Job-description skills: current repository coverage
 
+[Research studio](research-studio.md) demonstrates React, Express, Node and MongoDB together with a synthetic study and concurrency tests. The local classifier uses a small example vocabulary. It does not demonstrate production generative AI or payment processing.
+
 This compares the supplied 16-section checklist with source/configuration currently present in this repository. **Covered** means there is code or meaningful configuration to study; it does not mean the project was run, tested, deployed, or that the owner has mastered the topic. **Partial** means a starter, limited lab, or documentation-only example exists. **Missing** means no useful repo evidence was found. NestJS is intentionally excluded as requested.
 
 ## Quick count: named technology index

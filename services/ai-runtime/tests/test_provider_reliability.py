@@ -1,4 +1,5 @@
 import asyncio
+import json
 from pathlib import Path
 import sys
 import unittest
@@ -7,10 +8,56 @@ from unittest.mock import AsyncMock, patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from fastapi.testclient import TestClient
+import httpx
 from app.main import app, provider_cost_per_1k, provider_json
 
 
 class ProviderReliabilityTests(unittest.TestCase):
+    def test_extract_routes_to_openrouter_and_returns_actual_model_usage(self):
+        def complete(request):
+            self.assertEqual(str(request.url), 'https://openrouter.ai/api/v1/chat/completions')
+            self.assertEqual(request.headers['authorization'], 'Bearer synthetic')
+            payload = json.loads(request.content)
+            self.assertEqual(payload['model'], 'synthetic/free')
+            self.assertEqual(payload['response_format']['type'], 'json_object')
+            self.assertIn('full_name', payload['messages'][0]['content'])
+            self.assertEqual(payload['provider'], {'require_parameters': True})
+            return httpx.Response(200, json={
+                'model': 'synthetic/actual',
+                'choices': [{'message': {'content': json.dumps({
+                    'fields': {'full_name': 'Synthetic Worker', 'document_number': None},
+                    'confidence': 0.9, 'warnings': [], 'evidence': ['Name: Synthetic Worker'],
+                })}}],
+                'usage': {'prompt_tokens': 25, 'completion_tokens': 14},
+            })
+
+        transport_client = httpx.AsyncClient(transport=httpx.MockTransport(complete))
+        with patch.dict('os.environ', {'OPENROUTER_API_KEY': 'synthetic', 'OPENROUTER_MODEL': 'synthetic/free'}, clear=True), patch('app.main.httpx.AsyncClient', return_value=transport_client):
+            with TestClient(app) as client:
+                response = client.post('/v1/extract', headers={'X-Tenant-Id': 'demo-tenant'}, json={
+                    'document_text': 'Name: Synthetic Worker',
+                    'expected_fields': ['full_name', 'document_number'],
+                })
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['fields'], {'full_name': 'Synthetic Worker'})
+        usage = response.json()['_usage']
+        self.assertEqual((usage['provider'], usage['model'], usage['input_tokens'], usage['output_tokens']),
+                         ('openrouter', 'synthetic/actual', 25, 14))
+
+    def test_openrouter_rate_limit_leaves_case_in_manual_review(self):
+        async def fail(*_args):
+            response = httpx.Response(429, request=httpx.Request('POST', 'https://openrouter.ai/api/v1/chat/completions'))
+            response.raise_for_status()
+
+        with patch.dict('os.environ', {'OPENROUTER_API_KEY': 'synthetic'}, clear=True), patch('app.main.invoke_provider', fail):
+            with TestClient(app) as client:
+                response = client.post('/v1/extract', headers={'X-Tenant-Id': 'demo-tenant'}, json={
+                    'document_text': 'Name: Synthetic Worker',
+                })
+        self.assertTrue(response.json()['human_review_required'])
+        self.assertEqual(response.json()['fields'], {})
+        self.assertEqual(response.json()['_usage']['attempts'][0]['http_status'], 429)
+
     def test_fallback_success_reports_failure_attribution_latency_and_cost(self):
         fake = AsyncMock(side_effect=[TimeoutError(), ({"fields": {"full_name": "Asha"}}, "gemini-test", 10, 2)])
         isolated_totals = {"requests": 0, "attempts": 0, "failures": 0, "fallbacks": 0, "input_tokens": 0, "output_tokens": 0, "estimated_cost_usd": 0.0, "providers": {}}

@@ -8,6 +8,8 @@ group = 'com.opsbridge.learning'
 version = '1.0.0'
 java { toolchain { languageVersion = JavaLanguageVersion.of(21) } }
 
+repositories { mavenCentral() }
+
 ext { set('springCloudVersion', '2024.0.3') }
 
 dependencyManagement {

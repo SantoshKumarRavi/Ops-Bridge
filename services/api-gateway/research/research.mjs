@@ -1,0 +1,289 @@
+import express from "express";
+import { randomUUID } from "node:crypto";
+import { MongoClient } from "mongodb";
+import { MongoMemoryServer } from "mongodb-memory-server-core";
+import { mkdir } from "node:fs/promises";
+
+const roles = ["Engineering", "Design", "Product"];
+const panel = Array.from({ length: 10000 }, (_, i) => ({
+  id: "P" + String(i + 1).padStart(5, "0"),
+  role: roles[i % 3],
+  years: (i * 7 + 8) % 16,
+  optedIn: i % 17 !== 16,
+}));
+
+// A tiny nearest-centroid text classifier. Each training phrase has unit weight.
+const examples = {
+  Performance: [
+    "slow loading time wait delay lag",
+    "speed fast response load faster seconds timeout",
+  ],
+  Usability: [
+    "confusing navigation hard find menu buttons",
+    "easy simple layout clear steps interface search",
+  ],
+  Reliability: [
+    "crash failed error retry broken bug",
+    "lost data duplicate save failure crashes",
+  ],
+  Pricing: [
+    "expensive price subscription budget cost",
+    "cheap pricing affordable fees paid plan",
+  ],
+};
+function vector(text) {
+  const terms = new Map();
+  for (const word of text.toLowerCase().match(/[a-z]+/g) ?? [])
+    terms.set(word, (terms.get(word) ?? 0) + 1);
+  const length = Math.hypot(...terms.values()) || 1;
+  return new Map([...terms].map(([word, n]) => [word, n / length]));
+}
+const model = Object.entries(examples).map(([theme, phrases]) => {
+  const centroid = new Map();
+  for (const phrase of phrases)
+    for (const [word, n] of vector(phrase))
+      centroid.set(word, (centroid.get(word) ?? 0) + n);
+  const length = Math.hypot(...centroid.values());
+  return { theme, centroid, length };
+});
+function classify(text) {
+  const words = vector(text);
+  let best = 0,
+    label = "Other";
+  for (const { theme, centroid, length } of model) {
+    let score = 0;
+    for (const [word, n] of words)
+      score += (n * (centroid.get(word) ?? 0)) / length;
+    if (score > best) {
+      best = score;
+      label = theme;
+    }
+  }
+  return label;
+}
+const probes = {
+  Performance: "Where did you notice a delay or a change in speed?",
+  Usability: "Which step felt most or least intuitive, and why?",
+  Reliability: "What happened to your work after that?",
+  Pricing: "What would make the price feel fair?",
+  Other: "Can you describe a specific example and its impact?",
+};
+const valid = (v, min, max) =>
+  typeof v === "string" && v.trim().length >= min && v.length <= max;
+const integer = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
+const filter = (s) => ({
+  role: s.role,
+  years: { $gte: s.years },
+  optedIn: true,
+});
+export async function start({ directory, port = 0, assets } = {}) {
+  if (directory) await mkdir(directory, { recursive: true });
+  const mongo = await MongoMemoryServer.create({
+    instance: {
+      launchTimeout: 60000,
+      dbPath: directory,
+      storageEngine: "wiredTiger",
+      ip: "127.0.0.1",
+    },
+  });
+  const client = new MongoClient(mongo.getUri());
+  let server;
+  async function close() {
+    if (server) await new Promise((resolve) => server.close(resolve));
+    await client.close();
+    await mongo.stop({ doCleanup: !directory });
+  }
+  try {
+    const db = client.db("research");
+    const people = db.collection("panel"),
+      studies = db.collection("studies");
+    await people.createIndex({ id: 1 }, { unique: true });
+    await people.createIndex({ role: 1, optedIn: 1, years: 1, id: 1 });
+    if ((await people.countDocuments()) !== panel.length) {
+      await people.bulkWrite(
+        panel.map((p) => ({
+          updateOne: {
+            filter: { id: p.id },
+            update: { $set: p },
+            upsert: true,
+          },
+        })),
+      );
+    }
+    const app = express();
+    app.use((req, res, next) => {
+      if (
+        req.hostname !== "127.0.0.1" ||
+        (req.headers.origin &&
+          req.headers.origin !== "http://" + req.headers.host)
+      )
+        return res.sendStatus(403);
+      if (req.method === "POST" && !req.is("application/json"))
+        return res.sendStatus(415);
+      res.set("Cache-Control", "no-store");
+      next();
+    });
+    app.use(express.json({ limit: "12kb" }));
+    const api = express.Router();
+    app.use("/research-api", api);
+    api.get("/studies", async (req, res) =>
+      res.json(
+        await studies
+          .find({}, { projection: { members: 0 } })
+          .sort({ created: -1 })
+          .toArray(),
+      ),
+    );
+    api.post("/studies", async (req, res) => {
+      const { title, role, years, limit, reward, question, screen } =
+        req.body ?? {};
+      if (
+        !valid(title, 3, 90) ||
+        !roles.includes(role) ||
+        !integer(years, 0, 15) ||
+        !integer(limit, 1, 100) ||
+        !integer(reward, 1, 500) ||
+        !valid(question, 5, 300) ||
+        !valid(screen, 5, 200)
+      )
+        return res
+          .status(400)
+          .json({ error: "Check the study criteria and questions." });
+      const study = {
+        _id: randomUUID(),
+        created: new Date(),
+        title,
+        role,
+        years,
+        limit,
+        reward,
+        question,
+        screen,
+        members: [],
+      };
+      study.matches = await people.countDocuments(filter(study));
+      await studies.insertOne(study);
+      res.status(201).json(study);
+    });
+    api.use("/studies/:id", async (req, res, next) => {
+      const s = await studies.findOne({ _id: req.params.id });
+      if (!s) return res.status(404).json({ error: "Study not found." });
+      res.locals.study = s;
+      next();
+    });
+    api.get("/studies/:id", async (req, res) => {
+      const s = res.locals.study;
+      const candidates = await people
+        .find(
+          { ...filter(s), id: { $nin: s.members.map((m) => m.id) } },
+          { projection: { _id: 0 } },
+        )
+        .sort({ years: -1, id: -1 })
+        .limit(12)
+        .toArray();
+      res.json({ ...s, candidates });
+    });
+    api.post("/studies/:id/:action", async (req, res) => {
+      const s = res.locals.study,
+        key = { _id: s._id },
+        action = req.params.action;
+      const { id, answer, eligible } = req.body ?? {};
+      if (!/^P\d{5}$/.test(typeof id === "string" ? id : ""))
+        return res.status(400).json({ error: "Invalid panel ID." });
+      const conflict = (error) => res.status(409).json({ error });
+      let updated;
+      if (action === "enroll") {
+        if (eligible !== true || !(await people.findOne({ ...filter(s), id })))
+          return res
+            .status(422)
+            .json({ error: "Screened out. No seat reserved." });
+        // The membership and quota predicates are checked inside the same atomic write.
+        updated = await studies.updateOne(
+          {
+            ...key,
+            "members.id": { $ne: id },
+            $expr: { $lt: [{ $size: "$members" }, "$limit"] },
+          },
+          { $push: { members: { id, stage: "enrolled", joined: new Date() } } },
+        );
+      } else {
+        const m = s.members.find((p) => p.id === id);
+        if (!m) return conflict("Enroll this participant first.");
+        let from, changes;
+        if (action === "approve") {
+          from = "review";
+          changes = {
+            stage: "credited",
+            credit: {
+              reference: s._id + "/" + id,
+              usd: s.reward,
+              at: new Date(),
+            },
+          };
+        } else if (action === "answer" || action === "follow") {
+          if (!valid(answer, 10, 1000))
+            return res
+              .status(400)
+              .json({ error: "Use 10 to 1,000 characters." });
+          if (action === "answer") {
+            from = "enrolled";
+            changes = {
+              stage: "follow",
+              answer,
+              probe: probes[classify(answer)],
+            };
+          } else {
+            from = "follow";
+            changes = {
+              stage: "review",
+              follow: answer,
+              theme: classify(m.answer + " " + answer),
+              submitted: new Date(),
+            };
+          }
+        } else return res.status(404).json({ error: "Unknown action." });
+        updated = await studies.updateOne(
+          { ...key, members: { $elemMatch: { id, stage: from } } },
+          {
+            $set: Object.fromEntries(
+              Object.entries(changes).map(([k, v]) => ["members.$." + k, v]),
+            ),
+          },
+        );
+      }
+      const current = await studies.findOne(key, {
+        projection: { members: { $elemMatch: { id } } },
+      });
+      const member = current.members?.[0];
+      if (!updated.modifiedCount) {
+        if (!member) return conflict("Study full. No seats left.");
+        if (
+          (action === "approve" && !member.credit) ||
+          (["answer", "follow"].includes(action) && member[action] !== answer)
+        )
+          return conflict(
+            "This step is unavailable or already has a different response.",
+          );
+      }
+      res.json({ member, replayed: !updated.modifiedCount });
+    });
+    api.use((req, res) => res.sendStatus(404));
+    if (assets) app.use(express.static(assets));
+    app.use((err, req, res, next) =>
+      res
+        .status(err.status ?? 500)
+        .json({
+          error: err.status ? "Invalid request." : "Database operation failed.",
+        }),
+    );
+    server = await new Promise((resolve, reject) => {
+      const listener = app
+        .listen(port, "127.0.0.1", () => resolve(listener))
+        .on("error", reject);
+    });
+    return { close, url: "http://127.0.0.1:" + server.address().port };
+  } catch (err) {
+    await close();
+    throw err;
+  }
+}

@@ -1,20 +1,26 @@
 name: opsbridge-discovery-lab
+x-java-options: &java-options
+  JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=2 -Xms64m -Xmx256m
 services:
   config-server:
     build: ./config-server
     profiles: [discovery]
+    environment: *java-options
     ports: ["8888:8888"]
     restart: on-failure
   registry:
     build: ./registry
     profiles: [discovery]
+    environment: *java-options
     ports: ["8761:8761"]
     restart: on-failure
   provider-a:
     build: ./provider
     profiles: [discovery]
     hostname: provider-a
+    command: ["--eureka.instance.instance-id=provider-a"]
     environment:
+      <<: *java-options
       SERVER_PORT: 8080
       CONFIG_SERVER_URL: http://config-server:8888
       EUREKA_URL: http://registry:8761/eureka/
@@ -24,7 +30,9 @@ services:
     build: ./provider
     profiles: [discovery]
     hostname: provider-b
+    command: ["--eureka.instance.instance-id=provider-b"]
     environment:
+      <<: *java-options
       SERVER_PORT: 8080
       CONFIG_SERVER_URL: http://config-server:8888
       EUREKA_URL: http://registry:8761/eureka/
@@ -34,9 +42,10 @@ services:
     build: ./caller
     profiles: [discovery]
     environment:
+      <<: *java-options
       SERVER_PORT: 8090
       CONFIG_SERVER_URL: http://config-server:8888
       EUREKA_URL: http://registry:8761/eureka/
-    ports: ["8090:8090"]
+    ports: ["8094:8090"]
     depends_on: [config-server, registry, provider-a, provider-b]
     restart: on-failure

@@ -14,7 +14,7 @@ The example uses Spring Boot 3.5.16, Spring Cloud 2025.0.3, and targets Java 21.
 From the repository root, build all applications:
 
 ```bash
-mvn -f services/spring-cloud-discovery-lab/pom.xml package
+mvn -f services/spring-cloud-discovery-lab/pom.xml clean package
 ```
 
 Then start the local topology:
@@ -36,8 +36,8 @@ Open the Eureka dashboard at `http://localhost:8761`. The Config Server serves t
 Call the discovery caller repeatedly and inspect which provider instances answered:
 
 ```bash
-curl http://localhost:8090/v1/discovery/instances
-curl http://localhost:8090/v1/discovery/call
+curl http://localhost:8094/v1/discovery/instances
+curl http://localhost:8094/v1/discovery/call
 ```
 
 The caller uses a load-balanced `RestClient.Builder` and the service ID, not a provider hostname or fixed IP. Docker Compose starts two provider containers so the discovered instance set and selection can be observed.

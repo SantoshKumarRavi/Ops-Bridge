@@ -6,7 +6,7 @@ PyMySQL
 oracledb
 boto3
 redis
-elasticsearch
+elasticsearch>=8,<9
 neo4j
 confluent-kafka
 pika

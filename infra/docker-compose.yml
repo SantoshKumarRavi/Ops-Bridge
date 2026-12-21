@@ -5,7 +5,7 @@ services:
     environment: { POSTGRES_DB: opsbridge, POSTGRES_USER: opsbridge, POSTGRES_PASSWORD: opsbridge }
     ports: ["5432:5432"]
     volumes: ["postgres-data:/var/lib/postgresql/data"]
-    healthcheck: { test: ["CMD-SHELL", "pg_isready -U opsbridge"], interval: 5s, timeout: 3s, retries: 20 }
+    healthcheck: { test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "opsbridge"], interval: 5s, timeout: 3s, retries: 20 }
   mongo:
     image: mongo:8
     profiles: ["data-labs"]
@@ -31,13 +31,14 @@ services:
   redis:
     image: redis:7-alpine
     command: ["redis-server", "--appendonly", "yes"]
-    ports: ["6379:6379"]
+    ports: ["127.0.0.1:${OPSBRIDGE_REDIS_HOST_PORT:-16379}:6379"]
     volumes: ["redis-data:/data"]
     healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, timeout: 3s, retries: 20 }
   rabbitmq:
     image: rabbitmq:4-management-alpine
     environment: { RABBITMQ_DEFAULT_USER: opsbridge, RABBITMQ_DEFAULT_PASS: opsbridge }
     ports: ["5672:5672", "15672:15672"]
+    healthcheck: { test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"], interval: 5s, timeout: 5s, retries: 30 }
   kafka:
     image: apache/kafka:3.9.0
     environment:
@@ -51,6 +52,7 @@ services:
       KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx512m
       CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
     ports: ["29092:29092"]
     volumes: ["kafka-data:/var/lib/kafka/data"]
@@ -77,9 +79,9 @@ services:
   localstack:
     image: localstack/localstack:4
     profiles: ["aws-labs"]
-    environment: { SERVICES: s3,sqs,sns,dynamodb,lambda,cloudwatch,secretsmanager,stepfunctions,glue,apigateway,iam,sts,logs,events,cloudformation,route53,cloudfront,ecs,ecr,eks,ec2,cdk,DEFAULT_REGION: ap-south-1 }
+    environment: { SERVICES: "s3,sqs,sns,dynamodb,lambda,cloudwatch,secretsmanager,stepfunctions,glue,apigateway,iam,sts,logs,events,cloudformation,route53,cloudfront,ecs,ecr,eks,ec2,cdk", DEFAULT_REGION: ap-south-1 }
     ports: ["4566:4566"]
-    volumes: ["/var/run/docker.sock:/var/run/docker.sock", "localstack-data:/var/lib/localstack"]
+    volumes: ["/var/run/docker.sock:/var/run/docker.sock", "localstack-data:/var/lib/localstack", "./localstack/init-lab.sh:/etc/localstack/init/ready.d/init-lab.sh:ro"]
   keycloak:
     image: quay.io/keycloak/keycloak:26.1
     profiles: ["identity"]
@@ -90,15 +92,18 @@ services:
       KC_HTTP_ENABLED: "true"
       KC_HOSTNAME_STRICT: "false"
       KC_HEALTH_ENABLED: "true"
+      JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=2 -Xms128m -Xmx512m
     ports: ["8081:8080"]
     volumes: ["./keycloak/opsbridge-realm.json:/opt/keycloak/data/import/opsbridge-realm.json:ro"]
   compliance-api:
+    image: opsbridge-compliance-api
     build: ../services/compliance-api
     env_file:
       - path: ../.env
         required: false
     environment:
       APP_ENV: development
+      OPENROUTER_API_KEY: ""
       OTEL_SERVICE_NAME: opsbridge-compliance-api
       OTEL_TRACES_EXPORTER: otlp
       OTEL_METRICS_EXPORTER: none
@@ -114,7 +119,7 @@ services:
       AI_SERVICE_URL: http://ai-runtime:8002
       DEV_IDENTITY_ENABLED: ${DEV_IDENTITY_ENABLED:-true}
       INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-local-internal-token}
-      OIDC_ISSUER: ${OIDC_ISSUER:-http://localhost:8081/realms/opsbridge}
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
       OIDC_JWKS_URL: ${OIDC_JWKS_URL:-http://keycloak:8080/realms/opsbridge/protocol/openid-connect/certs}
       OIDC_AUDIENCE: ${OIDC_AUDIENCE:-opsbridge-api}
       MEDIA_ROOT: /data/uploads
@@ -123,9 +128,10 @@ services:
     volumes: ["uploads:/data/uploads"]
     depends_on:
       postgres: { condition: service_healthy }
-      rabbitmq: { condition: service_started }
+      rabbitmq: { condition: service_healthy }
       otel-collector: { condition: service_started }
   celery-worker:
+    image: opsbridge-compliance-api
     build: ../services/compliance-api
     env_file:
       - path: ../.env
@@ -133,6 +139,7 @@ services:
     command: ["opentelemetry-instrument", "celery", "-A", "config", "worker", "-l", "INFO", "--concurrency=2"]
     environment:
       APP_ENV: development
+      OPENROUTER_API_KEY: ""
       OTEL_SERVICE_NAME: opsbridge-celery-worker
       OTEL_TRACES_EXPORTER: otlp
       OTEL_METRICS_EXPORTER: none
@@ -152,6 +159,7 @@ services:
     volumes: ["uploads:/data/uploads"]
     depends_on: [compliance-api, rabbitmq, redis, otel-collector]
   celery-beat:
+    image: opsbridge-compliance-api
     build: ../services/compliance-api
     env_file:
       - path: ../.env
@@ -159,6 +167,7 @@ services:
     command: ["opentelemetry-instrument", "celery", "-A", "config", "beat", "-l", "INFO"]
     environment:
       APP_ENV: development
+      OPENROUTER_API_KEY: ""
       OTEL_SERVICE_NAME: opsbridge-celery-beat
       OTEL_TRACES_EXPORTER: otlp
       OTEL_METRICS_EXPORTER: none
@@ -196,6 +205,7 @@ services:
       AGENT_MEMORY_CLEANUP_INTERVAL_SECONDS: ${AGENT_MEMORY_CLEANUP_INTERVAL_SECONDS:-3600}
       LANGGRAPH_STRICT_MSGPACK: "true"
       COMPLIANCE_API_BASE_URL: http://compliance-api:8001
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-local-internal-token}
       RAG_RERANKER_ENABLED: ${RAG_RERANKER_ENABLED:-false}
       RAG_RERANKER_MODEL: ${RAG_RERANKER_MODEL:-cross-encoder/ms-marco-MiniLM-L6-v2}
       RAG_RERANKER_DEVICE: ${RAG_RERANKER_DEVICE:-cpu}
@@ -225,26 +235,30 @@ services:
       PORT: 8004
       MONGODB_URL: mongodb://mongo:27017/opsbridge
       MYSQL_URL: mysql+pymysql://opsbridge:opsbridge@mysql:3306/opsbridge
+      ORACLE_DSN: oracle:1521/FREEPDB1
       REDIS_URL: redis://redis:6379/2
       ELASTICSEARCH_URL: http://elasticsearch:9200
       NEO4J_URI: bolt://neo4j:7687
       MEMGRAPH_URI: bolt://memgraph:7687
       DYNAMODB_ENDPOINT: http://dynamodb:8000
       AWS_REGION: ap-south-1
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       RABBITMQ_URL: amqp://opsbridge:opsbridge@rabbitmq:5672/
       NATS_URL: nats://nats:4222
       SQS_QUEUE_URL: ${SQS_QUEUE_URL:-}
-      SNS_TOPIC_ARN: ${SNS_TOPIC_ARN:-}
+      SQS_QUEUE_NAME: ${SQS_QUEUE_NAME:-opsbridge-lab}
+      SNS_TOPIC_ARN: ${SNS_TOPIC_ARN:-arn:aws:sns:ap-south-1:000000000000:opsbridge-lab}
       AWS_ENDPOINT_URL: ${AWS_ENDPOINT_URL:-http://localstack:4566}
-    profiles: ["data-labs", "messaging-labs", "search-labs", "graph-labs", "oracle-lab"]
+    profiles: ["data-labs", "messaging-labs", "search-labs", "graph-labs", "oracle-lab", "aws-labs"]
     ports: ["8004:8004"]
   integration-service:
     build: ../services/integration-service
     env_file:
       - path: ../.env
         required: false
-    environment: { PORT: 8083, KAFKA_BOOTSTRAP_SERVERS: kafka:9092, COMPLIANCE_API_BASE_URL: http://compliance-api:8001, INTERNAL_SERVICE_TOKEN: "${INTERNAL_SERVICE_TOKEN:-local-internal-token}" }
+    environment: { PORT: 8083, OPENROUTER_API_KEY: "", KAFKA_BOOTSTRAP_SERVERS: kafka:9092, COMPLIANCE_API_BASE_URL: http://compliance-api:8001, INTERNAL_SERVICE_TOKEN: "${INTERNAL_SERVICE_TOKEN:-local-internal-token}" }
     ports: ["8083:8083"]
   telemetry-service:
     build: ../services/telemetry-service
@@ -255,7 +269,14 @@ services:
     env_file:
       - path: ../.env
         required: false
-    environment: { PORT: 8787, KAFKA_BOOTSTRAP_SERVERS: kafka:9092 }
+    environment:
+      PORT: 8787
+      OPENROUTER_API_KEY: ""
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      WEBHOOK_DEMO_SECRET: "${WEBHOOK_DEMO_SECRET:-}"
+      WEBHOOK_LINKEDIN_SECRET: "${OPSBRIDGE_LINKEDIN_WEBHOOK_SECRET:-local-linkedin-sandbox-secret}"
+      AI_SERVICE_URL: http://ai-runtime:8002
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-local-internal-token}
     ports: ["8787:8787"]
     depends_on: [kafka]
   api-gateway:
@@ -266,11 +287,16 @@ services:
     environment:
       PORT: 8080
       APP_ENV: development
+      OPENROUTER_API_KEY: ""
       OTEL_SERVICE_NAME: opsbridge-api-gateway
       OTEL_TRACES_EXPORTER: otlp
       OTEL_METRICS_EXPORTER: none
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
       DEV_IDENTITY_ENABLED: ${DEV_IDENTITY_ENABLED:-true}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-local-internal-token}
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
+      OIDC_JWKS_URL: ${OIDC_JWKS_URL:-http://keycloak:8080/realms/opsbridge/protocol/openid-connect/certs}
+      OIDC_AUDIENCE: ${OIDC_AUDIENCE:-opsbridge-api}
       RATE_LIMIT_REDIS_URL: ${RATE_LIMIT_REDIS_URL:-redis://redis:6379/4}
       COMPLIANCE_SERVICE_URL: http://compliance-api:8001
       AI_SERVICE_URL: http://ai-runtime:8002
@@ -335,13 +361,13 @@ services:
     ports: ["8013:8013"]
     profiles: ["agent-labs"]
   frontend-deps:
-    image: node:22-alpine
+    image: node:24-alpine
     working_dir: /workspace
-    command: ["npm", "install"]
+    command: ["npm", "ci", "--include=dev", "--no-audit", "--no-fund"]
     volumes: ["../:/workspace", "workspace-node-modules:/workspace/node_modules"]
     profiles: ["apps"]
   operations-dashboard:
-    image: node:22-alpine
+    image: node:24-alpine
     working_dir: /workspace
     command: ["npm", "--workspace", "apps/operations-dashboard", "run", "dev", "--", "--host", "0.0.0.0"]
     volumes: ["../:/workspace", "workspace-node-modules:/workspace/node_modules"]
@@ -350,7 +376,7 @@ services:
     profiles: ["apps"]
     depends_on: { frontend-deps: { condition: service_completed_successfully } }
   worker-portal:
-    image: node:22-alpine
+    image: node:24-alpine
     working_dir: /workspace
     command: ["npm", "--workspace", "apps/worker-portal", "run", "dev"]
     volumes: ["../:/workspace", "workspace-node-modules:/workspace/node_modules"]
@@ -359,7 +385,7 @@ services:
     profiles: ["apps"]
     depends_on: { frontend-deps: { condition: service_completed_successfully } }
   compliance-console:
-    image: node:22-alpine
+    image: node:24-alpine
     working_dir: /workspace
     command: ["npm", "--workspace", "apps/compliance-console", "run", "start"]
     volumes: ["../:/workspace", "workspace-node-modules:/workspace/node_modules"]
@@ -367,7 +393,7 @@ services:
     profiles: ["apps"]
     depends_on: { frontend-deps: { condition: service_completed_successfully } }
   integration-console:
-    image: node:22-alpine
+    image: node:24-alpine
     working_dir: /workspace
     command: ["npm", "--workspace", "apps/integration-console", "run", "dev", "--", "--host", "0.0.0.0", "--port", "4173"]
     volumes: ["../:/workspace", "workspace-node-modules:/workspace/node_modules"]
@@ -376,7 +402,7 @@ services:
     profiles: ["apps"]
     depends_on: { frontend-deps: { condition: service_completed_successfully } }
   frontend-patterns:
-    image: node:22-alpine
+    image: node:24-alpine
     working_dir: /workspace
     command: ["npm", "--workspace", "apps/frontend-patterns", "run", "dev", "--", "--host", "0.0.0.0", "--port", "4301"]
     volumes: ["../:/workspace", "workspace-node-modules:/workspace/node_modules"]
@@ -384,7 +410,7 @@ services:
     profiles: ["apps"]
     depends_on: { frontend-deps: { condition: service_completed_successfully } }
   careers-site:
-    image: node:22-alpine
+    image: node:24-alpine
     working_dir: /workspace
     command: ["npm", "--workspace", "apps/careers-site", "run", "dev", "--", "--hostname", "0.0.0.0"]
     volumes: ["../:/workspace", "workspace-node-modules:/workspace/node_modules"]

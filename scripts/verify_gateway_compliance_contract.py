@@ -446,6 +446,7 @@ def main():
             None,
         )
         run_browser = "--browser" in sys.argv[1:] or browser_project_option is not None
+        worker_port = free_port() if run_browser else None
         browser_projects = ["chromium"]
         if browser_project_option is not None:
             browser_projects = ["chromium", "firefox", "webkit"] if browser_project_option == "all" else browser_project_option.split(",")
@@ -476,6 +477,13 @@ def main():
                 "OTEL_METRICS_EXPORTER": "none",
             }
         )
+        if worker_port is not None:
+            worker_base_url = f"http://127.0.0.1:{worker_port}"
+            env.update(
+                WORKER_PORT=str(worker_port),
+                WORKER_BASE_URL=worker_base_url,
+                ALLOWED_ORIGINS=worker_base_url,
+            )
         if mock_ai:
             env["AI_SERVICE_URL"] = f"http://127.0.0.1:{mock_ai.server_port}"
         migration = subprocess.run(

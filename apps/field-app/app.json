@@ -1,1 +1,29 @@
-{"expo":{"name":"OpsBridge Field","slug":"opsbridge-field","scheme":"opsbridge","plugins":["expo-router","expo-document-picker","expo-secure-store",["expo-camera",{"cameraPermission":"Allow OpsBridge to capture a synthetic onboarding document.","recordAudioAndroid":false}]],"experiments":{"typedRoutes":true},"android":{"package":"com.opsbridge.field"},"ios":{"bundleIdentifier":"com.opsbridge.field"}}}
+{
+  "expo": {
+    "name": "OpsBridge Field",
+    "slug": "opsbridge-field",
+    "scheme": "opsbridge",
+    "platforms": ["android", "ios", "web"],
+    "plugins": [
+      "expo-router",
+      "expo-document-picker",
+      "expo-secure-store",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow OpsBridge to capture a synthetic onboarding document.",
+          "recordAudioAndroid": false
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "android": {
+      "package": "com.opsbridge.field"
+    },
+    "ios": {
+      "bundleIdentifier": "com.opsbridge.field"
+    }
+  }
+}

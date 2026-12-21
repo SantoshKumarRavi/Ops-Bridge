@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+httpx
+langgraph
+langgraph-checkpoint-postgres
+psycopg[binary,pool]
+pgvector
+prometheus-client
+opentelemetry-api

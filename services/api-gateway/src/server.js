@@ -80,6 +80,7 @@ async function relay(req,res,target,path,bodyOverride){
     for(const[k,v]of Object.entries(req.query))if(typeof v==='string')url.searchParams.set(k,v);
     const headers={'X-Tenant-Id':req.identity.tenantId,'X-Actor-Id':req.identity.sub,'X-Correlation-Id':req.id};
     if(process.env.INTERNAL_SERVICE_TOKEN)headers['X-Internal-Service-Token']=process.env.INTERNAL_SERVICE_TOKEN;
+    if(target==='ai'&&req.method==='POST'&&/\/events$/.test(path))headers['X-Provider-Event-Id']=typeof req.headers['x-provider-event-id']==='string'?req.headers['x-provider-event-id']:crypto.randomUUID();
     if(req.headers['content-type']&&!(bodyOverride instanceof FormData))headers['Content-Type']=req.headers['content-type'];
     let body=bodyOverride;
     if(body===undefined&&req.body!==undefined&&req.method!=='GET'&&req.method!=='HEAD'){body=JSON.stringify(req.body);headers['Content-Type']='application/json';}
@@ -89,7 +90,7 @@ async function relay(req,res,target,path,bodyOverride){
   }catch(error){req.log?.error({err:error,target},'Upstream request failed');res.status(503).json({error:'The requested service is temporarily unavailable.'});}
 }
 
-app.get('/health',(_req,res)=>res.json({status:'ok',service:'api-gateway',identity:issuer?'oidc':'development-mock'}));
+app.get('/health',(_req,res)=>res.json({status:'ok',service:'api-gateway',identity:issuer&&jwks?'oidc':'development-mock',...(issuer&&jwks?{oidc_issuer:issuer}:{})}));
 app.get('/metrics',async(_req,res)=>{res.set('Content-Type',registry.contentType);res.end(await registry.metrics());});
 app.post('/api/v1/realtime/ticket',identity,async(req,res)=>{
   if(!realtimeTicketSecret||realtimeTicketSecret.length<32)return res.status(503).json({error:'Realtime ticket signing is not configured.'});
@@ -111,6 +112,16 @@ app.post('/api/v1/cases/:caseId/documents',identity,upload,async(req,res)=>{
   return relay(req,res,'compliance',`/api/v1/cases/${encodeURIComponent(req.params.caseId)}/documents`,form);
 });
 app.use('/api/v1/ai',identity,(req,res)=>relay(req,res,'ai',`/v1${req.path}`));
+const workflowPath=(req)=>`/v1/workflows${req.params.workflowId?`/${encodeURIComponent(req.params.workflowId)}`:''}${req.params.tail?`/${req.params.tail.split('/').map(encodeURIComponent).join('/')}`:''}`;
+app.get('/api/v1/workflows/nodes',identity,requireAnyRole('opsbridge-admin','operations-user'),(req,res)=>relay(req,res,'ai','/v1/workflows/nodes'));
+app.get('/api/v1/workflows',identity,requireAnyRole('opsbridge-admin','operations-user'),(req,res)=>relay(req,res,'ai','/v1/workflows'));
+app.post('/api/v1/workflows',identity,requireAnyRole('opsbridge-admin','operations-user'),(req,res)=>relay(req,res,'ai','/v1/workflows'));
+app.get('/api/v1/workflows/:workflowId',identity,requireAnyRole('opsbridge-admin','operations-user'),(req,res)=>relay(req,res,'ai',workflowPath(req)));
+app.put('/api/v1/workflows/:workflowId',identity,requireAnyRole('opsbridge-admin','operations-user'),(req,res)=>relay(req,res,'ai',workflowPath(req)));
+app.post('/api/v1/workflows/:workflowId/runs',identity,requireAnyRole('opsbridge-admin','operations-user'),(req,res)=>relay(req,res,'ai',`${workflowPath(req)}/runs`));
+app.post('/api/v1/workflows/:workflowId/runs/:runId/events',identity,requireAnyRole('opsbridge-admin','operations-user'),(req,res)=>relay(req,res,'ai',`${workflowPath(req)}/runs/${encodeURIComponent(req.params.runId)}/events`));
+app.post('/api/v1/workflows/:workflowId/runs/:runId/approve',identity,requireAnyRole('opsbridge-admin','compliance-reviewer'),(req,res)=>relay(req,res,'ai',`${workflowPath(req)}/runs/${encodeURIComponent(req.params.runId)}/approve`));
+app.get('/api/v1/workflows/:workflowId/runs/:runId',identity,requireAnyRole('opsbridge-admin','operations-user','compliance-reviewer'),(req,res)=>relay(req,res,'ai',`${workflowPath(req)}/runs/${encodeURIComponent(req.params.runId)}`));
 app.post('/api/v1/cases/:caseId/decision',identity,requireAnyRole('opsbridge-admin','compliance-reviewer'),(req,res)=>relay(req,res,'compliance',`/api/v1/cases/${encodeURIComponent(req.params.caseId)}/decision`));
 app.get('/api/v1/voice/contacts',identity,requireAnyRole('opsbridge-admin','compliance-reviewer'),(req,res)=>relay(req,res,'compliance','/api/v1/voice/contacts'));
 app.put('/api/v1/voice/contacts',identity,requireAnyRole('opsbridge-admin','compliance-reviewer'),(req,res)=>relay(req,res,'compliance','/api/v1/voice/contacts'));
@@ -121,7 +132,7 @@ app.use('/api/v1/telemetry',identity,(req,res)=>relay(req,res,'telemetry',`/v1/t
 app.use('/api/v1',identity,(req,res)=>relay(req,res,'compliance',`/api/v1${req.path}`));
 app.use((err,_req,res,_next)=>{if(err?.code==='LIMIT_FILE_SIZE')return res.status(413).json({error:'File exceeds the 15 MB limit.'});if(err instanceof multer.MulterError)return res.status(400).json({error:'Invalid file upload.'});return res.status(500).json({error:'Unexpected gateway error.'});});
 const port=Number(process.env.PORT??8080);
-const server=app.listen(port,'0.0.0.0',()=>log.info({port,identity:issuer?'oidc':'development-mock',rateLimitStore:rateLimitRedis?'redis':'memory'},'OpsBridge API gateway listening'));
+const server=app.listen(port,process.env.BIND_HOST??'0.0.0.0',()=>log.info({port,identity:issuer?'oidc':'development-mock',rateLimitStore:rateLimitRedis?'redis':'memory'},'OpsBridge API gateway listening'));
 async function shutdown(signal){
   log.info({signal},'OpsBridge API gateway shutting down');
   server.close(async error=>{

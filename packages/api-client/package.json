@@ -13,7 +13,7 @@
     }
   },
   "scripts": {
-    "generate:types": "openapi-typescript ../../packages/contracts/openapi.yaml -o src/openapi.generated.ts",
+    "generate:types": "node node_modules/openapi-typescript/bin/cli.js ../../packages/contracts/openapi.yaml -o src/openapi.generated.ts",
     "build": "npm run generate:types && tsc --project tsconfig.json"
   },
   "devDependencies": {

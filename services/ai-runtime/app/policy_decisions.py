@@ -7,6 +7,8 @@ from typing import Any
 def assess_policy(state: dict[str, Any]) -> dict[str, Any]:
     request = state["request"]
     documents = request.get("extracted_documents", [])
+    received_types = {document.get("document_type") for document in documents}
+    missing_documents = [kind for kind in request.get("required_document_types", []) if kind not in received_types]
     missing_fields = []
     review_flags = []
 
@@ -57,6 +59,7 @@ def assess_policy(state: dict[str, Any]) -> dict[str, Any]:
 
     state["assessment"] = {
         "missing_fields": missing_fields,
+        "missing_documents": missing_documents,
         "review_flags": review_flags,
         "documents_received": len(documents),
         "policy_text": request.get("policy_text"),
@@ -68,7 +71,7 @@ async def prepare_recommendation(state: dict[str, Any]) -> dict[str, Any]:
     assessment = state["assessment"]
     suggested_next_step = (
         "request_changes"
-        if assessment["missing_fields"]
+        if assessment["missing_fields"] or assessment["missing_documents"]
         else "human_review"
         if assessment["review_flags"]
         else "ready_for_human_approval"
@@ -76,13 +79,14 @@ async def prepare_recommendation(state: dict[str, Any]) -> dict[str, Any]:
     explanation = {
         "summary": "Documents were checked against the supplied onboarding policy.",
         "missing_fields": assessment["missing_fields"],
+        "missing_documents": assessment["missing_documents"],
         "review_flags": assessment["review_flags"],
         "decision": "AI provides an advisory recommendation only. An authorized person must make the final decision.",
     }
     state["recommendation"] = {
         "suggested_next_step": suggested_next_step,
         "explanation": explanation,
-        "confidence": 0.0 if assessment["review_flags"] or assessment["missing_fields"] else 0.9,
+        "confidence": 0.9 if suggested_next_step == "ready_for_human_approval" else 0.0,
         "human_decision_required": True,
     }
     return state

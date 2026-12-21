@@ -5,7 +5,7 @@ spring.application.name: opsbridge-integration-service
 spring.kafka.bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
 opsbridge.stripe.secret-key: ${STRIPE_SECRET_KEY:}
 opsbridge.stripe.price-id: ${STRIPE_PRICE_ID:}
-opsbridge.stripe.allowed-return-origins: ${BILLING_ALLOWED_RETURN_ORIGINS:http://localhost:3000,http://localhost:5173}
+opsbridge.stripe.allowed-return-origins: ${BILLING_ALLOWED_RETURN_ORIGINS:http://localhost:3000,http://localhost:5173,http://localhost:4173}
 opsbridge.twilio.account-sid: ${TWILIO_ACCOUNT_SID:}
 opsbridge.twilio.auth-token: ${TWILIO_AUTH_TOKEN:}
 opsbridge.twilio.whatsapp-from: ${TWILIO_WHATSAPP_FROM:}

@@ -15,7 +15,12 @@ test('reviewer records a final case decision through the typed client', async ({
     status: 'review_required',
     created_at: '2026-11-20T09:00:00Z',
     updated_at: '2026-11-20T09:00:00Z',
-    documents: [{ warnings: ['Name mismatch requires human review'] }],
+    ai_recommendation: {},
+    documents: [{
+      id: 'document-123', document_type: 'identity', original_name: 'synthetic.txt',
+      status: 'review_required', confidence: 0.6, extracted_fields: {},
+      warnings: ['Name mismatch requires human review'],
+    }],
     audit_events: [],
   };
 
@@ -35,7 +40,9 @@ test('reviewer records a final case decision through the typed client', async ({
 
   await page.goto('/');
   await expect(page.getByText('Ananya Rao')).toBeVisible();
-  await expect(page.getByText('Name mismatch requires human review')).toBeVisible();
+  await expect(page.locator('.case > span')).toHaveText('Name mismatch requires human review');
+  await page.getByText('Review evidence', {exact: true}).click();
+  await expect(page.getByText('synthetic.txt')).toBeVisible();
   page.once('dialog', dialog => dialog.accept('Identity evidence verified'));
   await page.getByRole('button', { name: 'Approve' }).click();
   await expect(page.getByText('Decision recorded for Ananya Rao.')).toBeVisible();

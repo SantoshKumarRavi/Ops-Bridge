@@ -12,7 +12,7 @@ import sys
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from app.main import provider_cost_per_1k, provider_json
+from app.main import PROVIDER_KEYS, provider_cost_per_1k, provider_json
 
 
 EXTRACTION_SYSTEM = (
@@ -45,7 +45,6 @@ CASES = [
         "absent": ["full_name", "document_number", "expiry_date"],
     },
 ]
-PROVIDER_KEYS = {"openai": "OPENAI_API_KEY", "gemini": "GEMINI_API_KEY", "anthropic": "ANTHROPIC_API_KEY"}
 
 
 def score_extraction(result: dict[str, Any], case: dict[str, Any]) -> dict[str, Any]:

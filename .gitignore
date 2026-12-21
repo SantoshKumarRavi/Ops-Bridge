@@ -11,6 +11,7 @@ node_modules/
 test-results/
 playwright-report/
 /artifacts/
+/.demo/
 **/__pycache__/
 **/*.py[cod]
 **/.gradle/
@@ -27,7 +28,14 @@ terraform.tfstate*
 # Generated build and local test output
 **/target/
 **/.angular/
+apps/worker-portal/e2e-dist-*/
+infra/cdk/cdk.out/
 tests/performance/results/
 *.log
 services/telemetry-service/telemetry-service
 services/telemetry-service/telemetry-service.exe
+
+# Machine-local signing material and private interview notes
+*.keystore
+*.jks
+/Impact/

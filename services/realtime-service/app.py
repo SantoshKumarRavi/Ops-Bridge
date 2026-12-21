@@ -37,6 +37,7 @@ class LiveCaseEvent(BaseModel):
     tenantId: str = Field(min_length=1, max_length=100)
     status: str | None = Field(default=None, max_length=32)
     occurredAt: str | None = Field(default=None, max_length=64)
+    correlationId: str | None = Field(default=None, max_length=100)
 
 
 @app.get("/health")
