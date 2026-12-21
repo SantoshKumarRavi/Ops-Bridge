@@ -117,8 +117,13 @@ try {
   assert.equal(outputs(run, 'job_portal').simulated_submission[0].receipt, `fixture-receipt-${nonce}`);
 
   const originalRequest = resumed.request();
+  // Let Playwright generate transport headers and handle Basic auth on the same origin.
+  assert.equal(new URL(resumed.url()).origin, new URL(base).origin);
+  const originalHeaders = await originalRequest.allHeaders();
+  const headers = Object.fromEntries(Object.entries(originalHeaders).filter(([name]) =>
+    ['content-type', 'x-opsbridge-portfolio', 'x-provider-event-id', 'x-tenant-id', 'x-actor-id'].includes(name)));
   const replay = await page.request.post(resumed.url(), {
-    headers: await originalRequest.allHeaders(), data: originalRequest.postData(),
+    headers, data: originalRequest.postData(), maxRedirects: 0,
   });
   assert.equal(replay.status(), 201, await replay.text());
   assert.deepEqual(await replay.json(), run);
