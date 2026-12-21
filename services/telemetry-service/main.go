@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"io"
@@ -55,7 +56,21 @@ func newHandler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", health)
 	mux.HandleFunc("GET /metrics", metrics)
-	mux.HandleFunc("POST /v1/telemetry", ingest)
+	if os.Getenv("APP_ENV") == "production" {
+		token := os.Getenv("INGEST_TOKEN")
+		if len(token) < 32 {
+			panic("INGEST_TOKEN is missing or too short")
+		}
+		mux.HandleFunc("POST /v1/telemetry", func(w http.ResponseWriter, r *http.Request) {
+			if subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+token)) != 1 {
+				http.Error(w, "Unauthorized", http.StatusUnauthorized)
+				return
+			}
+			ingest(w, r)
+		})
+	} else {
+		mux.HandleFunc("POST /v1/telemetry", ingest)
+	}
 	return mux
 }
 

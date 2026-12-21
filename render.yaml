@@ -18,6 +18,67 @@ services:
         generateValue: true
       - key: DEFAULT_LLM_PROVIDER
         value: mock
+  - type: web
+    name: opsbridge-resilience
+    runtime: docker
+    plan: free
+    region: oregon
+    branch: codex/opsbridge-free-demo
+    dockerContext: ./services/spring-cloud-lab
+    dockerfilePath: ./services/spring-cloud-lab/Dockerfile
+    healthCheckPath: /actuator/health
+    buildFilter:
+      paths:
+        - services/spring-cloud-lab/**
+    envVars:
+      - key: DEMO_DEPENDENCY_URL
+        value: "http://127.0.0.1:10000/v1/resilience/dependency"
+      - key: PORT
+        value: "10000"
+      - key: MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE
+        value: "health"
+      - key: JAVA_TOOL_OPTIONS
+        value: "-Xmx220m -XX:MaxMetaspaceSize=150m -XX:+UseSerialGC -XX:ActiveProcessorCount=1 -XX:TieredStopAtLevel=1"
+      - key: SERVER_TOMCAT_THREADS_MAX
+        value: "12"
+  - type: web
+    name: opsbridge-screening
+    runtime: docker
+    plan: free
+    region: oregon
+    branch: codex/opsbridge-free-demo
+    dockerContext: ./services/spring-data-lab
+    dockerfilePath: ./services/spring-data-lab/Dockerfile
+    healthCheckPath: /health
+    buildFilter:
+      paths:
+        - services/spring-data-lab/**
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: "portfolio"
+      - key: SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE
+        value: "3"
+      - key: JAVA_TOOL_OPTIONS
+        value: "-Xmx220m -XX:MaxMetaspaceSize=150m -XX:+UseSerialGC -XX:ActiveProcessorCount=1 -XX:TieredStopAtLevel=1"
+      - key: SERVER_TOMCAT_THREADS_MAX
+        value: "12"
+  - type: web
+    name: opsbridge-telemetry
+    runtime: docker
+    plan: free
+    region: oregon
+    branch: codex/opsbridge-free-demo
+    dockerContext: ./services/telemetry-service
+    dockerfilePath: ./services/telemetry-service/Dockerfile
+    healthCheckPath: /health
+    buildFilter:
+      paths:
+        - services/telemetry-service/**
+    envVars:
+      - key: APP_ENV
+        value: "production"
+      - key: INGEST_TOKEN
+        generateValue: true
 databases:
   - name: opsbridge-portfolio-db
     plan: free

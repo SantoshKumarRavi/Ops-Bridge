@@ -6,6 +6,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
+@org.springframework.context.annotation.Profile("!portfolio")
 @RestController
 @RequestMapping("/lab/v1/screenings")
 public class ScreeningController {
