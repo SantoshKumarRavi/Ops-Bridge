@@ -53,6 +53,17 @@ async def app(scope, receive, send):
         return await JSONResponse({"status": "ok"})(scope, receive, send)
 
     headers = Headers(scope=scope)
+    if path in {"/v1/extract", "/v1/recommend"} and method == "POST":
+        # Only the hosted compliance worker may call these two internal endpoints.
+        service_headers = Headers(scope=scope)
+        supplied = service_headers.get("x-internal-service-token", "")
+        expected_token = os.environ["INTERNAL_SERVICE_TOKEN"]
+        if not supplied or not hmac.compare_digest(supplied.encode(), expected_token.encode()):
+            return await JSONResponse({"detail": "Service authentication required."}, 401)(scope, receive, send)
+        if service_headers.get("x-tenant-id") != "portfolio":
+            return await JSONResponse({"detail": "Invalid workspace."}, 403)(scope, receive, send)
+        return await runtime(scope, receive, send)
+
     password = os.environ["PORTFOLIO_PASSWORD"]
     expected = base64.b64encode(f"demo:{password}".encode()).decode()
     scheme, _, credentials = headers.get("authorization", "").partition(" ")

@@ -92,9 +92,10 @@ export default function Home() {
   return <main>
     <div className="top"><b><i>O</i> OpsBridge</b><span>{auth?.enabled ? auth.displayName : 'Secure onboarding'}</span></div>
     <section className="card">
+      {process.env.NEXT_PUBLIC_API_URL === '/api/v1' && <p><strong>Portfolio demo · Synthetic data only.</strong> Use a fictional name, an @example.invalid email and a plain text sample under 64 KB. <a href="/review/">Open review queue</a></p>}
       <div className="step">{caseId ? 'VERIFICATION DOCUMENTS' : 'YOUR DETAILS'}</div>
       <h1>{finished ? 'Your application was reviewed.' : caseId ? 'Add your verification document.' : 'Let’s get you ready to work.'}</h1>
-      <p>{finished ? 'Your reviewer has recorded a decision.' : caseId ? 'Upload a PDF, PNG, JPEG, or text file. A human reviewer will check the extracted information.' : 'Share your details to start onboarding. You can upload verification documents in the next step.'}{caseId && <><br/><b>Case reference: {caseId}</b></>}</p>
+      <p>{finished ? 'Your reviewer has recorded a decision.' : caseId ? (process.env.NEXT_PUBLIC_API_URL === '/api/v1' ? 'Upload a synthetic .txt document for review.' : 'Upload a PDF, PNG, JPEG, or text file. A human reviewer will check the extracted information.') : 'Share your details to start onboarding. You can upload verification documents in the next step.'}{caseId && <><br/><b>Case reference: {caseId}</b></>}</p>
       {!auth && !message && <div className="message">Connecting to the secure sign-in service…</div>}
       {auth && !caseId && <form onSubmit={submit}>
         <label>Full name<input name="name" required autoComplete="name" placeholder="e.g. Ananya Rao"/></label>
@@ -104,7 +105,7 @@ export default function Home() {
       </form>}
       {auth && caseId && !finished && <form onSubmit={upload} encType="multipart/form-data">
         <label>Document type<select name="documentType" defaultValue="identity"><option value="identity">Identity proof</option><option value="address">Address proof</option><option value="work_eligibility">Work eligibility</option><option value="other">Other</option></select></label>
-        <label>Choose document<input name="file" type="file" accept=".pdf,.png,.jpg,.jpeg,.txt" required/></label>
+        <label>Choose document<input name="file" type="file" accept={process.env.NEXT_PUBLIC_API_URL === '/api/v1' ? '.txt' : '.pdf,.png,.jpg,.jpeg,.txt'} required/></label>
         <button disabled={busy}>{busy ? 'Uploading…' : 'Upload for secure review'} <span>→</span></button>
       </form>}
       {message && <div className="message" role="status">{message}{record && <div>Case status · <b>{statusLabel[record.status]}</b></div>}{trackingError && <div>Could not refresh status. Retrying…</div>}</div>}

@@ -79,6 +79,62 @@ services:
         value: "production"
       - key: INGEST_TOKEN
         generateValue: true
+  - type: keyvalue
+    name: opsbridge-intake-queue
+    plan: free
+    region: oregon
+    ipAllowList: []
+    maxmemoryPolicy: noeviction
+  - type: web
+    name: opsbridge-intake
+    runtime: docker
+    plan: free
+    region: oregon
+    branch: codex/opsbridge-free-demo
+    dockerContext: .
+    dockerfilePath: ./infra/intake.Dockerfile
+    healthCheckPath: /health
+    buildFilter:
+      paths:
+        - infra/intake*
+        - apps/worker-portal/**
+        - apps/compliance-console/**
+        - packages/**
+        - services/api-gateway/**
+        - services/compliance-api/**
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: opsbridge-portfolio-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          name: opsbridge-intake-queue
+          type: keyvalue
+          property: connectionString
+      - key: PORTFOLIO_PASSWORD
+        fromService:
+          name: opsbridge-portfolio
+          type: web
+          envVarKey: PORTFOLIO_PASSWORD
+      - key: INTERNAL_SERVICE_TOKEN
+        fromService:
+          name: opsbridge-portfolio
+          type: web
+          envVarKey: INTERNAL_SERVICE_TOKEN
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: TELEMETRY_TOKEN
+        fromService:
+          name: opsbridge-telemetry
+          type: web
+          envVarKey: INGEST_TOKEN
+      - key: TELEMETRY_SERVICE_URL
+        value: https://opsbridge-telemetry.onrender.com
+      - key: AI_SERVICE_URL
+        value: https://opsbridge-portfolio.onrender.com
+      - key: ALLOWED_ORIGINS
+        value: https://opsbridge-intake.onrender.com
 databases:
   - name: opsbridge-portfolio-db
     plan: free

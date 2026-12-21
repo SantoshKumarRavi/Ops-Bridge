@@ -5,7 +5,8 @@ import { bootstrapApplication } from '@angular/platform-browser';
 import { createOpsBridgeAuth } from '../../../packages/auth-client/src/index';
 import { createOpsBridgeClient, type CaseDecisionInput, type OnboardingCase } from '@opsbridge/api-client';
 
-const API = 'http://localhost:8080/api/v1';
+const hostedReview = location.pathname.startsWith('/review/');
+const API = hostedReview ? location.origin + '/api/v1' : 'http://localhost:8080/api/v1';
 let auth = createOpsBridgeAuth({tenantFallback: 'demo-tenant'});
 const api = createOpsBridgeClient({ baseUrl: API, getHeaders: () => auth.headers() });
 interface ReviewCase { record: OnboardingCase; issue: string }
@@ -18,7 +19,7 @@ function textItems(value: unknown): string[] {
   selector: 'opsbridge-root', standalone: true, imports: [CommonModule],
   template: `
     <div class="layout">
-      <aside><h2><i>O</i> opsbridge</h2><p>COMPLIANCE</p><a class="active" href="/" aria-current="page">Review queue</a><a href="http://localhost:5173">Operations overview</a><footer><b>DEMO WORKSPACE</b><br>Compliance team</footer></aside>
+      <aside><h2><i>O</i> opsbridge</h2><p>COMPLIANCE</p><a class="active" [href]="reviewUrl" aria-current="page">Review queue</a><a [href]="dashboardUrl">Operations overview</a><footer><b>DEMO WORKSPACE</b><br>Compliance team</footer></aside>
       <main>
         <header><div><small>WORKFORCE / COMPLIANCE</small><h1>Review queue</h1></div><button (click)="refresh()">Refresh queue</button></header>
         <section class="summary"><article><small>OPEN REVIEWS</small><b>{{total() ?? '—'}}</b></article></section>
@@ -81,6 +82,8 @@ function textItems(value: unknown): string[] {
   `],
 })
 class App {
+  readonly reviewUrl = hostedReview ? '/review/' : '/';
+  readonly dashboardUrl = hostedReview ? 'https://santoshkumarravi.github.io/Ops-Bridge/' : 'http://localhost:5173';
   cases = signal<ReviewCase[]>([]);
   total = signal<number | undefined>(undefined);
   queueError = signal('');

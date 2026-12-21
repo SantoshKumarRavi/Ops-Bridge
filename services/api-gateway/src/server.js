@@ -28,7 +28,11 @@ const rateLimitStore=rateLimitRedis?new RedisStore({
 const issuer=process.env.OIDC_ISSUER, jwksUrl=process.env.OIDC_JWKS_URL, jwks=jwksUrl?createRemoteJWKSet(new URL(jwksUrl)):null;
 const realtimeTicketSecret=process.env.REALTIME_TICKET_SECRET??(process.env.APP_ENV==='production'?'':'local-realtime-ticket-secret-change-me');
 app.disable('x-powered-by');
-app.use(helmet());
+const hosted = process.env.HOSTED_INTAKE === 'true';
+if (hosted) {
+  const {installIntake} = await import('./hosted-intake.js');
+  installIntake(app);
+} else app.use(helmet());
 app.use(cors({origin:(process.env.ALLOWED_ORIGINS??'http://localhost:3000,http://localhost:3002,http://localhost:4173,http://localhost:4200,http://localhost:4301,http://localhost:5173').split(',').map(s=>s.trim()),credentials:true}));
 app.use(pinoHttp({
   logger:log,
@@ -58,6 +62,10 @@ app.use('/api/',rateLimit({windowMs:60_000,limit:120,standardHeaders:'draft-7',l
 app.use(express.json({limit:'1mb'}));
 
 async function identity(req,res,next){
+  if (hosted && req.portfolioIdentity) {
+    req.identity = req.portfolioIdentity;
+    return next();
+  }
   try{
     const token=req.headers.authorization?.replace(/^Bearer\s+/i,'');
     if(token&&jwks){
@@ -79,7 +87,8 @@ async function relay(req,res,target,path,bodyOverride){
     const url=new URL(path,targets[target]);
     for(const[k,v]of Object.entries(req.query))if(typeof v==='string')url.searchParams.set(k,v);
     const headers={'X-Tenant-Id':req.identity.tenantId,'X-Actor-Id':req.identity.sub,'X-Correlation-Id':req.id};
-    if(process.env.INTERNAL_SERVICE_TOKEN)headers['X-Internal-Service-Token']=process.env.INTERNAL_SERVICE_TOKEN;
+    if (hosted && target === 'telemetry') headers.Authorization = 'Bearer ' + process.env.TELEMETRY_TOKEN;
+    else if(process.env.INTERNAL_SERVICE_TOKEN)headers['X-Internal-Service-Token']=process.env.INTERNAL_SERVICE_TOKEN;
     if(target==='ai'&&req.method==='POST'&&/\/events$/.test(path))headers['X-Provider-Event-Id']=typeof req.headers['x-provider-event-id']==='string'?req.headers['x-provider-event-id']:crypto.randomUUID();
     if(req.headers['content-type']&&!(bodyOverride instanceof FormData))headers['Content-Type']=req.headers['content-type'];
     let body=bodyOverride;
@@ -90,7 +99,7 @@ async function relay(req,res,target,path,bodyOverride){
   }catch(error){req.log?.error({err:error,target},'Upstream request failed');res.status(503).json({error:'The requested service is temporarily unavailable.'});}
 }
 
-app.get('/health',(_req,res)=>res.json({status:'ok',service:'api-gateway',identity:issuer&&jwks?'oidc':'development-mock',...(issuer&&jwks?{oidc_issuer:issuer}:{})}));
+app.get('/health',(_req,res)=>res.json({status:'ok',service:'api-gateway',identity:hosted?'portfolio':issuer&&jwks?'oidc':'development-mock',...(issuer&&jwks?{oidc_issuer:issuer}:{})}));
 app.get('/metrics',async(_req,res)=>{res.set('Content-Type',registry.contentType);res.end(await registry.metrics());});
 app.post('/api/v1/realtime/ticket',identity,async(req,res)=>{
   if(!realtimeTicketSecret||realtimeTicketSecret.length<32)return res.status(503).json({error:'Realtime ticket signing is not configured.'});
@@ -103,11 +112,19 @@ app.post('/api/v1/realtime/ticket',identity,async(req,res)=>{
   }catch{return res.status(500).json({error:'Could not issue a realtime session.'});}
 });
 app.get('/api/v1/cases',identity,(req,res)=>relay(req,res,'compliance','/api/v1/cases'));
-app.post('/api/v1/cases',identity,(req,res)=>relay(req,res,'compliance','/api/v1/cases'));
+app.post('/api/v1/cases',identity,(req,res)=>{
+  if (hosted && !/^[^@\s]+@example\.invalid$/i.test(req.body?.email ?? '')) {
+    return res.status(400).json({error:'Use a fictional @example.invalid address.'});
+  }
+  return relay(req,res,'compliance','/api/v1/cases');
+});
 app.get('/api/v1/cases/:caseId',identity,(req,res)=>relay(req,res,'compliance',`/api/v1/cases/${encodeURIComponent(req.params.caseId)}`));
-const upload=multer({storage:multer.memoryStorage(),limits:{fileSize:15*1024*1024,files:1},fileFilter:(_req,file,callback)=>callback(null,['application/pdf','image/png','image/jpeg','text/plain'].includes(file.mimetype))}).single('file');
+const upload=multer({storage:multer.memoryStorage(),limits:{fileSize:hosted?65536:15*1024*1024,files:1},fileFilter:(_req,file,callback)=>callback(null,['application/pdf','image/png','image/jpeg','text/plain'].includes(file.mimetype))}).single('file');
 app.post('/api/v1/cases/:caseId/documents',identity,upload,async(req,res)=>{
   if(!req.file)return res.status(400).json({error:'A PDF, PNG, JPEG, or text file is required.'});
+  if (hosted && (req.file.mimetype !== 'text/plain' || !req.file.originalname.toLowerCase().endsWith('.txt'))) {
+    return res.status(415).json({error:'Upload a synthetic plain text file only.'});
+  }
   const form=new FormData();form.append('file',new Blob([req.file.buffer],{type:req.file.mimetype}),req.file.originalname.replace(/[\r\n/\\]/g,'_'));form.append('documentType',String(req.body.documentType??'identity'));
   return relay(req,res,'compliance',`/api/v1/cases/${encodeURIComponent(req.params.caseId)}/documents`,form);
 });
@@ -132,7 +149,7 @@ app.use('/api/v1/telemetry',identity,(req,res)=>relay(req,res,'telemetry',`/v1/t
 app.use('/api/v1',identity,(req,res)=>relay(req,res,'compliance',`/api/v1${req.path}`));
 app.use((err,_req,res,_next)=>{if(err?.code==='LIMIT_FILE_SIZE')return res.status(413).json({error:'File exceeds the 15 MB limit.'});if(err instanceof multer.MulterError)return res.status(400).json({error:'Invalid file upload.'});return res.status(500).json({error:'Unexpected gateway error.'});});
 const port=Number(process.env.PORT??8080);
-const server=app.listen(port,process.env.BIND_HOST??'0.0.0.0',()=>log.info({port,identity:issuer?'oidc':'development-mock',rateLimitStore:rateLimitRedis?'redis':'memory'},'OpsBridge API gateway listening'));
+const server=app.listen(port,process.env.BIND_HOST??'0.0.0.0',()=>log.info({port,identity:hosted?'portfolio':issuer?'oidc':'development-mock',rateLimitStore:rateLimitRedis?'redis':'memory'},'OpsBridge API gateway listening'));
 async function shutdown(signal){
   log.info({signal},'OpsBridge API gateway shutting down');
   server.close(async error=>{
