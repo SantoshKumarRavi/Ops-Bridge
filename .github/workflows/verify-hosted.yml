@@ -1,0 +1,37 @@
+name: Verify hosted OpsBridge workflows
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: hosted-workflow-checks
+  cancel-in-progress: false
+jobs:
+  browser:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: Check public health and authentication boundary
+        run: |
+          curl -fsS --retry 4 --retry-all-errors --max-time 90 https://opsbridge-portfolio.onrender.com/health
+          test "$(curl -sS -o /dev/null -w '%{http_code}' https://opsbridge-portfolio.onrender.com/api/v1/workflows)" = 401
+      - name: Verify recruiting, outreach and application workflows on Render
+        env:
+          PORTFOLIO_URL: https://opsbridge-portfolio.onrender.com
+          PORTFOLIO_PASSWORD: ${{ secrets.OPSBRIDGE_SMOKE_PASSWORD }}
+        run: |
+          test -n "$PORTFOLIO_PASSWORD"
+          failed=0
+          for test in recruiting workflow application_agents; do
+            node "scripts/verify_${test}_ui.mjs" || failed=1
+          done
+          exit "$failed"
