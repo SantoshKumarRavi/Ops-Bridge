@@ -104,7 +104,7 @@ class CaseDecision(APIView):
    if case.status in {'approved','rejected'}:return Response({'error':'This case already has a final decision.'},status=409)
    case.status={'approve':'approved','reject':'rejected','request_changes':'changes_requested'}[decision];case.decision_reason=reason;case.version+=1;case.save()
    event_type='case.'+case.status;AuditEvent.objects.create(tenant_id=tenant_id,case=case,actor_id=request.headers.get('X-Actor-Id','local-demo-user'),event_type=event_type,details={'reason':reason,'decision':decision},correlation_id=request.correlation_id)
-   EventOutbox.objects.create(tenant_id=tenant_id,event_type=event_type,aggregate_id=str(case.id),payload={'decision':decision,'reason':reason,'version':case.version,'correlationId':request.correlation_id})
+   EventOutbox.objects.create(tenant_id=tenant_id,event_type=event_type,aggregate_id=str(case.id),payload={'decision':decision,'status':case.status,'reason':reason,'version':case.version,'correlationId':request.correlation_id})
   return Response(CaseSerializer(case).data)
 
 def voice_policy_state(contact):
