@@ -55,7 +55,16 @@ try {
     assert.equal(event(type).correlation_id,correlation);
   }
   console.log('Document and AI recommendation events share a correlation ID.');
+  const frames = [];
+  page.on('websocket', ws => {
+    if (ws.url() === 'wss://opsbridge-live.onrender.com/ws/cases') {
+      ws.on('framereceived', ({payload}) => frames.push(JSON.parse(String(payload))));
+    }
+  });
   await page.goto(origin + '/review/');
+  await expect.poll(() => frames.some(f => f.type === 'connected' && f.tenantId === 'portfolio'),
+    {timeout:125000,intervals:[1000,2000,3000]}).toBe(true);
+  console.log('Review console authenticated a one-time ticket with the live service.');
   const card = page.locator('.case').filter({hasText:name});
   await card.getByText('Review evidence').click();
   await expect(card.getByText('synthetic.txt',{exact:true})).toBeVisible();
@@ -67,6 +76,20 @@ try {
   assert.equal(item.status,'changes_requested');
   assert.equal(event('case.changes_requested').actor_id,'portfolio-reviewer');
   console.log('Angular reviewer decision persisted with the expected actor and audit trail.');
+  await expect.poll(() => frames.find(f => f.caseId === id && f.eventType === 'case.changes_requested'),
+    {timeout:15000}).toMatchObject({tenantId:'portfolio',status:'changes_requested'});
+  console.log('WebSocket received the exact committed reviewer event.');
+  const queries = 'https://opsbridge-live.onrender.com';
+  const graphql = await browser.newContext({httpCredentials:{username:'demo',password,origin:queries}});
+  const result = await graphql.request.post(queries + '/graphql', {
+    data:{query:'query Case($id: ID!) { case(caseId: $id) { id status } }',variables:{id}}
+  });
+  assert.equal(result.status(),200);
+  const payload = await result.json();
+  assert.ok(!payload.errors);
+  assert.deepEqual(payload.data.case,{id,status:'changes_requested'});
+  await graphql.close();
+  console.log('GraphQL returned the same case and reviewer status.');
   const telemetry = await page.request.post(origin+'/api/v1/telemetry',{
     headers:{Origin:origin},data:{deviceId:'synthetic',eventType:'demo.reviewed',metrics:{reviews:1}}
   });
