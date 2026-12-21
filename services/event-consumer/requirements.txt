@@ -2,4 +2,4 @@ fastapi
 uvicorn[standard]
 confluent-kafka
 psycopg[binary]
-jsonschema
+jsonschema[format-nongpl]
