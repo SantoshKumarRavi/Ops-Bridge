@@ -26,5 +26,7 @@ COPY --from=ui /workspace/apps/worker-portal/out /srv/worker
 COPY --from=ui /workspace/apps/compliance-console/dist/compliance-console/browser /srv/review
 COPY infra/intake-start.sh /start.sh
 ENV APP_ENV=production NODE_ENV=production HOSTED_INTAKE=true DJANGO_SETTINGS_MODULE=config.portfolio_settings PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 COMPLIANCE_SERVICE_URL=http://127.0.0.1:8001
+RUN install -d -o 10001 -m 700 /home/intake
+ENV HOME=/home/intake
 USER 10001
 CMD ["bash","/start.sh"]

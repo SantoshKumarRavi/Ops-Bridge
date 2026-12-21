@@ -135,6 +135,21 @@ services:
         value: https://opsbridge-portfolio.onrender.com
       - key: ALLOWED_ORIGINS
         value: https://opsbridge-intake.onrender.com
+  - type: web
+    name: opsbridge-connectors
+    runtime: docker
+    plan: free
+    region: oregon
+    branch: codex/opsbridge-free-demo
+    dockerContext: .
+    dockerfilePath: ./infra/connectors.Dockerfile
+    healthCheckPath: /actuator/health
+    buildFilter:
+      paths:
+        - infra/connectors*
+        - apps/integration-console/**
+        - services/integration-service/**
+        - packages/auth-client/**
 databases:
   - name: opsbridge-portfolio-db
     plan: free

@@ -19,6 +19,12 @@ public class InternalServiceTokenFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = request.getRequestURI();
+        if ("true".equals(System.getenv("PUBLIC_CONNECTOR_CATALOG"))) {
+            // No connector writes or outbound provider operations on the public demo.
+            return "GET".equals(request.getMethod()) && ("/".equals(path) || "/index.html".equals(path)
+                    || "/actuator/health".equals(path) || "/api/v1/integrations".equals(path)
+                    || path.matches("/assets/[a-zA-Z0-9_-]+[.](js|css|svg|woff2)"));
+        }
         return "/health".equals(path) || path.startsWith("/actuator/health") || path.startsWith("/actuator/prometheus");
     }
 
