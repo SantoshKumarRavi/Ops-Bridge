@@ -1,0 +1,40 @@
+name: Publish OpsBridge web apps
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['apps/careers-site/**', 'apps/frontend-patterns/**', 'infra/pages/**', '.github/workflows/pages.yml', 'package-lock.json']
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.release.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci --include=dev --no-audit --no-fund
+      - run: npm run build --workspace apps/careers-site
+        env:
+          NEXT_PUBLIC_SITE_URL: https://santoshkumarravi.github.io/Ops-Bridge/careers
+          PAGES_BASE_PATH: /Ops-Bridge/careers
+      - run: npm run build --workspace apps/frontend-patterns -- --base=/Ops-Bridge/patterns/
+      - run: |
+          mkdir site
+          cp infra/pages/index.html site/
+          cp -r apps/careers-site/out site/careers
+          cp -r apps/frontend-patterns/dist site/patterns
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4
+        id: release
