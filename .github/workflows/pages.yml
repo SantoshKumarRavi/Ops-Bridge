@@ -30,7 +30,7 @@ jobs:
       - run: npm run build --workspace apps/frontend-patterns -- --base=/Ops-Bridge/patterns/
       - run: |
           mkdir site
-          cp infra/pages/index.html site/
+          cp infra/pages/index.html infra/pages/sample.txt site/
           cp -r apps/careers-site/out site/careers
           cp -r apps/frontend-patterns/dist site/patterns
       - uses: actions/upload-pages-artifact@v3

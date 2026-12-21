@@ -62,6 +62,10 @@ The initial public push included source, configuration, tests, and documentation
 
 ## Conversation record
 
+### 2026-12-21 - Hosted rollout
+
+[Open the hosted demo](https://santoshkumarravi.github.io/Ops-Bridge/) and see the [verified service map](service-deployments.md). Use synthetic data only. The missing Render password was set and rotated. The hosted intake, review, telemetry and workflow browser checks passed on [GitHub Actions](https://github.com/SantoshKumarRavi/Ops-Bridge/actions/runs/50734625250). Earlier deployment failures below are historical. Keep hosting at zero cost.
+
 ### 2026-12-21 - Publication scope
 
 Consolidate the portfolio code on main. Keep the Render source branch separate. The [service map](service-deployments.md) records the deployment checks, local endpoints and focused test results. Local signing keys, private interview notes and generated build output stay outside the public repo.

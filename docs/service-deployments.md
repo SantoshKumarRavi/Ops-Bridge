@@ -1,34 +1,42 @@
-# OpsBridge service deployments
+# OpsBridge hosted services
 
-Checked 21 December 2026. **No working public application link was confirmed.** The [GitHub repository](https://github.com/SantoshKumarRavi/Ops-Bridge) hosts source. [Actions](https://github.com/SantoshKumarRavi/Ops-Bridge/actions) runs tests and scans. Neither is the application host.
+[Open the interview demo](https://santoshkumarravi.github.io/Ops-Bridge/) · [Source](https://github.com/SantoshKumarRavi/Ops-Bridge) · [Hosted browser evidence](https://github.com/SantoshKumarRavi/Ops-Bridge/actions/runs/50734625250)
 
-## Render
+Checked 21 December 2026. This is a public, synthetic portfolio deployment with a shared login. Use only fictional records. The free deployment has no availability guarantee or production data protection commitment.
 
-The [Blueprint](../render.yaml) uses the Free plan and branch `codex/opsbridge-free-demo`. The [deployment records](https://api.github.com/repos/SantoshKumarRavi/Ops-Bridge/deployments) cover commit `1bf6519` on December 8. Updating main does not update that branch.
+## Walkthrough
 
-| Resource | Platform and scope | Last evidence | Address |
-|---|---|---|---|
-| opsbridge-portfolio | Render Docker web service serving a React editor and FastAPI/LangGraph workflow API together, with mock AI | [Deployment failed](https://api.github.com/repos/SantoshKumarRavi/Ops-Bridge/deployments/8377675973/statuses). Root and health requests timed out on December 21 | [Assigned URL](https://opsbridge-portfolio.onrender.com/) and [health](https://opsbridge-portfolio.onrender.com/health) |
-| opsbridge-portfolio-db | Render PostgreSQL for workflow definitions and run history | [Provisioning succeeded](https://api.github.com/repos/SantoshKumarRavi/Ops-Bridge/deployments/8377659541/statuses). Current connectivity unverified | No public application link |
+1. Open [worker intake](https://opsbridge-intake.onrender.com/). The presenter uses the login `demo` and retrieves `PORTFOLIO_PASSWORD` from the workflow service in Render. Never put credentials in a link or a presentation.
+2. Enter a fictional worker and an email ending in `@example.invalid`. Upload the [sample text file](https://santoshkumarravi.github.io/Ops-Bridge/sample.txt) under 64 KiB.
+3. Open the [review queue](https://opsbridge-intake.onrender.com/review/). Match the case ID, expand evidence and request changes with a written reason. The worker view reflects the recorded status.
+4. In the [workflow builder](https://opsbridge-portfolio.onrender.com/), try Recruiting template or synthetic review outreach. All external communications, submissions and rewards are simulations.
 
-The hosted profile covers recruiting and outreach. No verified deployment was found for the complete onboarding stack, Research Studio, later application agents or mobile clients. AWS, GCP, Azure, OCI, Vercel, Cloudflare and Supabase appear in infrastructure examples or [hosting plans](deployment-plan.md).
+## Hosted service map
 
-## Running on the development computer
+[Render Blueprint](../render.yaml) tracks `codex/opsbridge-free-demo`. [Pages](../.github/workflows/pages.yml) builds from `main`. Each row names a host. Several application processes share a host and its resource limit.
 
-These links work only on the host computer while its Docker containers run. Use synthetic data. The local workflow image dates from December 8.
-
-| Service | Platform | Checked endpoint or connection |
+| Host | Deployed components | Evidence or boundary |
 |---|---|---|
-| Workflow dashboard and API | [Portfolio Compose](../infra/portfolio.compose.yml), React and Python | [Sign in](http://127.0.0.1:10000/) and [health](http://127.0.0.1:10000/health). Authenticated root, workflow list and node catalog returned 200 |
-| Workflow database | Docker PostgreSQL with pgvector | Healthy, private container port 5432 |
-| Eureka registry | Spring Cloud in Docker | [Dashboard](http://localhost:8761/) |
-| Config Server | Spring Cloud in Docker | [Caller configuration](http://localhost:8888/discovery-caller/default). Use localhost here. The IPv4 loopback address returned 404 |
-| Discovery caller | Spring Boot in Docker | [Instances](http://localhost:8094/v1/discovery/instances) and [test call](http://localhost:8094/v1/discovery/call) |
-| Provider A and B | Two Spring Boot containers | Both registered, each uses internal port 8080 |
+| [Render intake](https://opsbridge-intake.onrender.com/health) | Next.js static export, Angular, Express API gateway, Django REST on Gunicorn, Celery worker | Chromium created a case, uploaded text, waited for correlated document and recommendation events, and persisted an Angular decision. Uses one synthetic workspace and a shared password. |
+| [Render workflow service](https://opsbridge-portfolio.onrender.com/health) | React editor, FastAPI, LangGraph, retrieval and mock AI | [Hosted tests](https://github.com/SantoshKumarRavi/Ops-Bridge/actions/runs/50733292691) covered six recruiting decisions, a 15-node outreach graph and all six application operators with event replay. Intake calls the same authenticated model service. |
+| [Render connectors](https://opsbridge-connectors.onrender.com/) | Vue and Spring Boot integration service | Browser displayed the ten-entry [catalog](https://opsbridge-connectors.onrender.com/api/v1/integrations). External provider actions are disabled. |
+| [Render screening](https://opsbridge-screening.onrender.com/lab/v1/screenings) | Spring Data JPA and H2 | Three read-only fictional examples. H2 resets at restart. |
+| [Render resilience](https://opsbridge-resilience.onrender.com/v1/resilience/call) | Spring Cloud and Resilience4j | The dependency returned available. This example uses an in-process simulator. |
+| [Render telemetry](https://opsbridge-telemetry.onrender.com/health) | Go HTTP service | Gateway submission returned 202, direct anonymous submission returned 401. Events are counted in memory. |
+| [Render live service](https://opsbridge-live.onrender.com/health) | FastAPI, ticketed WebSockets, Redis Pub/Sub and [read-only Strawberry GraphQL](https://opsbridge-live.onrender.com/graphql) | Health includes a Redis ping. Live notifications are best effort. |
+| Render PostgreSQL 18 | Cases, document samples, audit events, outbox, workflow graphs, runs and checkpoints | Private database shared by the hosted services. Provisioned December 8. |
+| Render Key Value, Valkey 8 | Celery broker, Express rate limiting, ticket use and event fanout | Private. Volatile on Free. No public endpoint. |
+| [GitHub Pages](https://santoshkumarravi.github.io/Ops-Bridge/) | Hub, [Next.js careers](https://santoshkumarravi.github.io/Ops-Bridge/careers/) and [React patterns](https://santoshkumarravi.github.io/Ops-Bridge/patterns/) | Checked role navigation and completed and undid a mock review. |
 
-## Other application services
+## Hosting limits and work still open
 
-The following [Compose](../infra/docker-compose.yml) services were not running in Docker at the check. Ports are local defaults, not active deployment links. For setup see [development](development.md).
+[Render Free](https://render.com/docs/free) shares 750 monthly service hours across the workspace. Sleeping services may take a minute to wake. PostgreSQL expires after 30 days, around January 7, 2027 for this database. No paid upgrade or automatic renewal is authorized. There is no demonstrated backup, disaster recovery, multi-zone failover, or production capacity guarantee.
+
+The hosted intake uses Valkey and Celery. Kafka, the projection consumer, RabbitMQ, Celery Beat, Keycloak and full monitoring remain separate. The hosted database records outbox entries. Redis notifications do not mark them delivered to Kafka. The managed workflow login is for interview demonstrations only. No external recruiting, payments or provider credentials are active.
+
+## Full Compose reference
+
+The table below lists [Compose](../infra/docker-compose.yml) ports for comparison. Only the hosts above have verified public addresses. For setup see [development](development.md).
 
 | Component | Technology and purpose | Local port |
 |---|---|---|

@@ -6,6 +6,8 @@ This repository is intentionally a broad learning and portfolio system. Each fra
 
 ## Client demo
 
+[Open the hosted demo](https://santoshkumarravi.github.io/Ops-Bridge/) and see the [verified service map](docs/service-deployments.md). Use synthetic data only.
+
 See the [service deployment map](docs/service-deployments.md) for the Render result, working local links and ports for each service.
 
 Run `npm run research` to open the local [Research studio](docs/research-studio.md) for the CleverX interview. The guide includes setup, a live race for the last seat, an interview script and measured results.

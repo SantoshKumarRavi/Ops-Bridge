@@ -2,6 +2,10 @@
 
 ## Free hosted workflow demo
 
+### 2026-12-21 - Hosted rollout
+
+[Open the hosted demo](https://santoshkumarravi.github.io/Ops-Bridge/) and see the [verified service map](service-deployments.md). Use synthetic data only. The missing Render password was set and rotated. The hosted intake, review, telemetry and workflow browser checks passed on [GitHub Actions](https://github.com/SantoshKumarRavi/Ops-Bridge/actions/runs/50734625250). Earlier deployment failures below are historical. Keep hosting at zero cost.
+
 **2026-12-21 deployment check.** GitHub recorded a successful Render database deployment and a failed web deployment on December 8. Public requests to https://opsbridge-portfolio.onrender.com/ and /health timed out after 30 and 65 seconds respectively. The cached December 8 local Docker image passed HTTP checks for /health, authenticated /, /api/v1/workflows and /api/v1/workflows/nodes on port 10000.
 
 The Blueprint in `render.yaml` defines one Render Free Docker web service and one Free PostgreSQL database. The same HTTPS origin serves the React workflow editor and FastAPI/LangGraph. The workspace uses a shared demo password and stores graph definitions, run history, and recruiter checkpoints in PostgreSQL.
