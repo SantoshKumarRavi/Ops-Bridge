@@ -1,0 +1,76 @@
+import {chromium, expect} from '@playwright/test';
+import assert from 'node:assert/strict';
+
+const origin = 'https://opsbridge-intake.onrender.com';
+const password = process.env.PORTFOLIO_PASSWORD;
+assert.ok(password && password.length >= 16);
+const browser = await chromium.launch();
+try {
+  const context = await browser.newContext({ httpCredentials: {username:'demo',password,origin} });
+  const page = await context.newPage();
+  page.setDefaultTimeout(45000);
+  page.on('pageerror', err => console.error('Page error',err.message.slice(0,180)));
+  page.on('response', r => {
+    if(r.status() >= 400) console.warn('HTTP',r.status(),new URL(r.url()).pathname);
+  });
+  const stamp = Date.now();
+  const name = 'Synthetic Worker ' + stamp;
+  const opened = await page.goto(origin, {timeout:120000});
+  assert.equal(opened.status(),200);
+  await page.getByLabel('Full name').fill(name);
+  await page.getByLabel('Email address').fill('demo-' + stamp + '@example.invalid');
+  await page.getByLabel('Phone number').fill('+10000000000');
+  await page.getByLabel('Role').fill('Synthetic tester');
+  await page.getByLabel('Country').selectOption('US');
+  const post = suffix => page.waitForResponse(r => r.request().method()==='POST' && r.url().endsWith(suffix));
+  const create = post('/api/v1/cases');
+  await page.getByRole('button',{name:'Save and continue'}).click();
+  const created = await create;
+  assert.equal(created.status(),201);
+  const {id} = await created.json();
+  assert.match(id,/^[0-9a-f-]{36}$/);
+  console.log('Worker created synthetic case',id);
+  await page.getByLabel('Choose document').setInputFiles({
+    name:'synthetic.txt',mimeType:'text/plain',buffer:Buffer.from('Synthetic test fixture. Name: Example Worker. Document: DEMO-0001.')
+  });
+  const upload = post('/documents');
+  await page.getByRole('button',{name:'Upload for secure review'}).click();
+  assert.equal((await upload).status(),202);
+  const url = origin + '/api/v1/cases/' + id;
+  const readCase = async () => {
+    const response = await page.request.get(url);
+    assert.equal(response.status(),200);
+    return response.json();
+  };
+  let item;
+  await expect.poll(async()=>{
+    item = await readCase();
+    return item.ai_recommendation?.human_decision_required && item.status;
+  },{timeout:200000,intervals:[2000,4000,8000]}).toBe('review_required');
+  assert.equal(item.tenant_id,'portfolio');
+  const event = type => item.audit_events.find(e=>e.event_type===type);
+  const correlation=event('document.received').correlation_id;
+  assert.ok(correlation);
+  for(const type of ['document.processed','case.ai_recommendation_updated']){
+    assert.equal(event(type).correlation_id,correlation);
+  }
+  console.log('Document and AI recommendation events share a correlation ID.');
+  await page.goto(origin + '/review/');
+  const card = page.locator('.case').filter({hasText:name});
+  await card.getByText('Review evidence').click();
+  await expect(card.getByText('synthetic.txt',{exact:true})).toBeVisible();
+  page.once('dialog',dialog=>dialog.accept('Synthetic fixture requires a second example document.'));
+  const decision = post('/decision');
+  await card.getByRole('button',{name:'Request changes'}).click();
+  assert.equal((await decision).status(),200);
+  item=await readCase();
+  assert.equal(item.status,'changes_requested');
+  assert.equal(event('case.changes_requested').actor_id,'portfolio-reviewer');
+  console.log('Angular reviewer decision persisted with the expected actor and audit trail.');
+  const telemetry = await page.request.post(origin+'/api/v1/telemetry',{
+    headers:{Origin:origin},data:{deviceId:'synthetic',eventType:'demo.reviewed',metrics:{reviews:1}}
+  });
+  assert.equal(telemetry.status(),202);
+  assert.equal((await telemetry.json()).tenantId,'portfolio');
+  console.log('Gateway-to-Go telemetry accepted the synthetic event.');
+} finally {await browser.close();}
