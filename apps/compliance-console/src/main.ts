@@ -102,8 +102,30 @@ class App {
   constructor() {
     const refreshVisible = () => { if (!document.hidden && !this.saving()) void this.refresh(); };
     const timer = window.setInterval(refreshVisible, 8000);
+    let socket: WebSocket | undefined;
+    let active = true;
+    if (hostedReview) {
+      // Wake a sleeping free instance before obtaining the 30-second single-use ticket.
+      void (async () => {
+        const live = 'https://opsbridge-live.onrender.com';
+        const health = await fetch(live + '/health', {signal: AbortSignal.timeout(90000)});
+        if (!health.ok || !active) return;
+        const response = await fetch(API + '/realtime/ticket', {method: 'POST'});
+        if (!response.ok || !active) return;
+        const {websocketUrl, ticket} = await response.json();
+        if (!active || websocketUrl !== 'wss://opsbridge-live.onrender.com/ws/cases') return;
+        const stream = new WebSocket(websocketUrl);
+        socket = stream;
+        stream.onopen = () => stream.send(JSON.stringify({type:'authenticate', ticket}));
+        stream.onmessage = ({data}) => {
+          if (JSON.parse(data).eventType && active) refreshVisible();
+        };
+      })().catch(() => { /* Keep polling while the realtime service is unavailable. */ });
+    }
     window.addEventListener('focus', refreshVisible);
     inject(DestroyRef).onDestroy(() => {
+      active = false;
+      socket?.close();
       window.clearInterval(timer);
       window.removeEventListener('focus', refreshVisible);
     });

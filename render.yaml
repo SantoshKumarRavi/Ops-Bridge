@@ -7,6 +7,13 @@ services:
     dockerContext: .
     dockerfilePath: ./infra/portfolio.Dockerfile
     healthCheckPath: /health
+    buildFilter:
+      paths:
+        - apps/operations-dashboard/**
+        - services/ai-runtime/**
+        - packages/**
+        - package-lock.json
+        - infra/portfolio*
     envVars:
       - key: DATABASE_URL
         fromDatabase:
@@ -124,6 +131,10 @@ services:
           envVarKey: INTERNAL_SERVICE_TOKEN
       - key: DJANGO_SECRET_KEY
         generateValue: true
+      - key: REALTIME_TICKET_SECRET
+        generateValue: true
+      - key: REALTIME_WS_URL
+        value: wss://opsbridge-live.onrender.com/ws/cases
       - key: TELEMETRY_TOKEN
         fromService:
           name: opsbridge-telemetry
@@ -150,6 +161,40 @@ services:
         - apps/integration-console/**
         - services/integration-service/**
         - packages/auth-client/**
+  - type: web
+    name: opsbridge-live
+    runtime: docker
+    plan: free
+    region: oregon
+    branch: codex/opsbridge-free-demo
+    dockerContext: .
+    dockerfilePath: ./infra/live.Dockerfile
+    healthCheckPath: /health
+    buildFilter:
+      paths:
+        - services/graphql-bff/**
+        - services/realtime-service/**
+        - infra/live*
+    envVars:
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: opsbridge-intake-queue
+          property: connectionString
+      - key: REALTIME_TICKET_SECRET
+        fromService:
+          type: web
+          name: opsbridge-intake
+          envVarKey: REALTIME_TICKET_SECRET
+      - key: PORTFOLIO_PASSWORD
+        fromService:
+          type: web
+          name: opsbridge-portfolio
+          envVarKey: PORTFOLIO_PASSWORD
+      - key: API_GATEWAY_URL
+        value: https://opsbridge-intake.onrender.com/api/v1
+      - key: ALLOWED_ORIGINS
+        value: https://opsbridge-intake.onrender.com
 databases:
   - name: opsbridge-portfolio-db
     plan: free

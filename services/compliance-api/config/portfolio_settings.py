@@ -12,3 +12,4 @@ CELERY_TASK_IGNORE_RESULT = True
 CELERY_TASK_DEFAULT_QUEUE = "portfolio-intake"
 CELERY_BROKER_TRANSPORT_OPTIONS = {"global_keyprefix": "intake:"}
 STORAGES["default"] = {"BACKEND": "onboarding.portfolio_storage.TextStorage"}
+PORTFOLIO_FANOUT = True

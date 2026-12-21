@@ -69,7 +69,7 @@ class Query:
         params: dict[str, str | int] = {"limit": first}
         if status:
             params["status"] = status
-        async with httpx.AsyncClient(timeout=15) as client:
+        async with httpx.AsyncClient(timeout=90 if os.getenv("HOSTED_READ_ONLY") else 15) as client:
             response = await client.get(f"{API}/cases", headers=request_headers(info), params=params)
         response.raise_for_status()
         data = response.json()
@@ -78,7 +78,7 @@ class Query:
 
     @strawberry.field
     async def case(self, info: Info, case_id: strawberry.ID) -> OnboardingCase:
-        async with httpx.AsyncClient(timeout=15) as client:
+        async with httpx.AsyncClient(timeout=90 if os.getenv("HOSTED_READ_ONLY") else 15) as client:
             response = await client.get(f"{API}/cases/{quote(str(case_id), safe='')}", headers=request_headers(info))
         response.raise_for_status()
         return case_from_json(response.json())
@@ -96,7 +96,7 @@ class Mutation:
         country: str = "IN",
     ) -> OnboardingCase:
         payload = {"workerName": worker_name, "email": email, "role": role, "country": country}
-        async with httpx.AsyncClient(timeout=15) as client:
+        async with httpx.AsyncClient(timeout=90 if os.getenv("HOSTED_READ_ONLY") else 15) as client:
             response = await client.post(f"{API}/cases", headers=request_headers(info), json=payload)
         response.raise_for_status()
         return case_from_json(response.json())
@@ -106,7 +106,7 @@ async def context_getter(request: Request) -> dict[str, Any]:
     return {"request": request}
 
 
-schema = strawberry.Schema(query=Query, mutation=Mutation)
+schema = strawberry.Schema(query=Query, mutation=None if os.getenv("HOSTED_READ_ONLY") else Mutation)
 graphql_router = GraphQLRouter(schema, context_getter=context_getter, allow_queries_via_get=False)
 app = FastAPI(title="OpsBridge GraphQL BFF", version="1.0.0")
 app.add_middleware(

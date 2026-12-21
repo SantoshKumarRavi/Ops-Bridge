@@ -17,6 +17,7 @@ export function installIntake(app) {
       match => "'sha256-" + crypto.createHash('sha256').update(match[1]).digest('base64') + "'"));
   app.set('trust proxy', 1);
   app.use(helmet({contentSecurityPolicy:{directives:{
+    connectSrc:["'self'", "wss://opsbridge-live.onrender.com", "https://opsbridge-live.onrender.com"],
     scriptSrc:["'self'", ...hashes], frameAncestors:["'none'"], objectSrc:["'none'"]
   }}}));
   app.get('/health',async (_req,res)=>{
@@ -41,7 +42,7 @@ export function installIntake(app) {
   app.use('/review',express.static('/srv/review',{cacheControl:false}));
   app.use(express.static('/srv/worker',{cacheControl:false}));
   app.use((req,res,next)=>{
-    if (!/^\/api\/v1\/(cases(?:\/[0-9a-f-]{36}(?:\/(?:documents|decision))?)?|voice\/contacts(?:\/eligibility)?|telemetry)$/.test(req.path)) {
+    if (!/^\/api\/v1\/(cases(?:\/[0-9a-f-]{36}(?:\/(?:documents|decision))?)?|voice\/contacts(?:\/eligibility)?|telemetry|realtime\/ticket)$/.test(req.path)) {
       return res.sendStatus(404);
     }
     next();
