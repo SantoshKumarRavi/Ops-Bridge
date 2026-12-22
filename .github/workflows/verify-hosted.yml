@@ -5,7 +5,7 @@ on:
       scope:
         type: choice
         description: Hosted checks to run
-        options: [all, intake, workflows]
+        options: [all, intake, workflows, research]
         default: all
 permissions:
   contents: read
@@ -27,11 +27,12 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
       - name: Check public health and authentication boundary
+        if: inputs.scope != 'research'
         run: |
           curl -fsS --retry 4 --retry-all-errors --max-time 90 https://opsbridge-portfolio.onrender.com/health
           test "$(curl -sS -o /dev/null -w '%{http_code}' https://opsbridge-portfolio.onrender.com/api/v1/workflows)" = 401
       - name: Verify recruiting, outreach and application workflows on Render
-        if: inputs.scope != 'intake'
+        if: inputs.scope == 'all' || inputs.scope == 'workflows'
         env:
           PORTFOLIO_URL: https://opsbridge-portfolio.onrender.com
           PORTFOLIO_PASSWORD: ${{ secrets.OPSBRIDGE_SMOKE_PASSWORD }}
@@ -44,10 +45,19 @@ jobs:
           exit "$failed"
 
       - name: Verify hosted intake, recommendation, reviewer decision and telemetry
-        if: always() && !cancelled() && inputs.scope != 'workflows'
+        if: always() && !cancelled() && (inputs.scope == 'all' || inputs.scope == 'intake')
         env:
           PORTFOLIO_PASSWORD: ${{ secrets.OPSBRIDGE_SMOKE_PASSWORD }}
         run: |
           curl -fsS --retry 4 --retry-all-errors --max-time 90 https://opsbridge-intake.onrender.com/health
           test "$(curl -sS -o /dev/null -w '%{http_code}' https://opsbridge-intake.onrender.com/api/v1/cases)" = 401
           node scripts/verify_hosted_intake.mjs
+
+      - name: Verify research screening, approval and simulated credit
+        if: always() && !cancelled() && (inputs.scope == 'all' || inputs.scope == 'research')
+        env:
+          PORTFOLIO_PASSWORD: ${{ secrets.OPSBRIDGE_SMOKE_PASSWORD }}
+        run: |
+          curl -fsS --retry 4 --retry-all-errors --max-time 90 https://opsbridge-research.onrender.com/health
+          test "$(curl -sS -o /dev/null -w '%{http_code}' https://opsbridge-research.onrender.com/research-api/studies)" = 401
+          node scripts/verify_hosted_research.mjs
