@@ -86,8 +86,13 @@ class CaseProjection(APIView):
     WHERE o.tenant_id=%s AND o.aggregate_id=%s ORDER BY o.created_at
    """, [tenant_id, str(case_id)])
    rows=cursor.fetchall()
+   cursor.execute("""
+    SELECT event_id FROM consumed_domain_events WHERE tenant_id=%s AND aggregate_id=%s
+    AND event_type='integration.synthetic.received' ORDER BY consumed_at DESC LIMIT 20
+   """, [tenant_id, str(case_id)])
+   external=[row[0] for row in cursor.fetchall()]
   import json
-  return Response({"caseId":str(case_id),"events":[
+  return Response({"caseId":str(case_id),"external":external,"events":[
    {"id":str(uid),"type":kind,"published":sent is not None,"projected":received is not None,
     "summaryKeys":sorted(json.loads(summary) if isinstance(summary,str) else summary or {})}
    for uid,kind,sent,received,summary in rows]})

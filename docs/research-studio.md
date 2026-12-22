@@ -2,11 +2,11 @@
 
 Show how a researcher finds qualified participants, limits enrollment, asks a relevant follow-up and reviews evidence before issuing a simulated reward. This is an independent OpsBridge portfolio example. It makes no claim about CleverX's internal architecture or traffic.
 
-[Open Research studio](http://127.0.0.1:5186/research.html) · [Measured results](#measured-results) · [Verification script](../scripts/verify_research.mjs)
+[Open Research studio](https://opsbridge-research.onrender.com/research.html) · [Measured results](#measured-results) · [Verification script](../scripts/verify_research.mjs)
 
 ## Start locally
 
-From the OpsBridge repository root, run `npm run research`. Wait for the Research studio URL. Leave the terminal running. Open the link above or choose **Research studio** on the local Operations dashboard. The ordinary `npm run demo` does not start this extra service. Research runs independently of the rest of the stack.
+From the OpsBridge repository root, run `npm run research`. Wait for the Research studio URL. Leave the terminal running. Open the printed local URL or choose **Research studio** on the local Operations dashboard. The ordinary `npm run demo` does not start this extra service. Research runs independently of the rest of the stack.
 
 On a fresh checkout, install dependencies first. Use Node 24 for the wider workspace. This feature was tested with Node 22.16.0 and npm 10.9.2 on Windows.
 

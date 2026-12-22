@@ -131,6 +131,8 @@ services:
           name: opsbridge-portfolio
           type: web
           envVarKey: INTERNAL_SERVICE_TOKEN
+      - key: WEBHOOK_SYNTHETIC_SECRET
+        generateValue: true
       - key: DJANGO_SECRET_KEY
         generateValue: true
       - key: REALTIME_TICKET_SECRET
@@ -218,6 +220,31 @@ services:
           type: web
           name: opsbridge-portfolio
           envVarKey: PORTFOLIO_PASSWORD
+  - type: web
+    name: opsbridge-webhooks
+    runtime: docker
+    plan: free
+    region: oregon
+    branch: codex/opsbridge-free-demo
+    dockerContext: ./services/webhook-gateway
+    dockerfilePath: ./services/webhook-gateway/Dockerfile
+    healthCheckPath: /health
+    buildFilter:
+      paths:
+        - services/webhook-gateway/**
+    envVars:
+      - key: HOSTED_WEBHOOK
+        value: "true"
+      - key: OPSBRIDGE_KAFKA_JSON
+        fromService:
+          type: web
+          name: opsbridge-intake
+          envVarKey: OPSBRIDGE_KAFKA_JSON
+      - key: WEBHOOK_SYNTHETIC_SECRET
+        fromService:
+          type: web
+          name: opsbridge-intake
+          envVarKey: WEBHOOK_SYNTHETIC_SECRET
 databases:
   - name: opsbridge-portfolio-db
     plan: free

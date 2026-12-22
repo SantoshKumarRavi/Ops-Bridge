@@ -1,0 +1,15 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Case events | OpsBridge</title>
+<style>
+body{margin:6vh auto;padding:0 5%;max-width:940px;background:#f3f7fa;color:#152e44;font:16px/1.5 system-ui}
+a{color:#0a6967}h1{font-size:clamp(2rem,6vw,3.6rem);letter-spacing:-.05em;margin:.4em 0}
+button,select{font:inherit;border:1px solid #c8d8dc;padding:.65em;border-radius:.5rem;max-width:100%;background:white;color:inherit}
+button{cursor:pointer}button:last-of-type{background:#086865;color:white}button:disabled{opacity:.6}
+article{padding:1em;background:white;margin:.6rem 0;border-left:4px solid #cf8528;overflow-wrap:anywhere}
+article.done{border-color:#088272}code{display:block;color:#52657a}nav,section{display:flex;gap:.8rem;align-items:center;flex-wrap:wrap}
+</style><main><nav><strong>OpsBridge</strong><a href="/">Intake</a><a href="/review/">Review queue</a></nav>
+<h1>Case events</h1><p>Follow a case from the Django outbox through Kafka to the PostgreSQL projection. The synthetic webhook adds a separate event through Hono.</p>
+<label for="cases">Recent case IDs, newest first</label>
+<section><select id="cases"></select><button id="refresh">Refresh</button><button id="send">Send synthetic webhook</button></section>
+<p role="status" id="status"></p><div id="events"></div></main><script src="events.js"></script></html>

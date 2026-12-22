@@ -115,4 +115,18 @@ try {
     return events.filter(e=>e.published && e.projected).map(e=>e.type).sort();
   },{timeout:120000,intervals:[2000,4000,8000]}).toEqual(expected);
   console.log('Kafka projection matched all five distinct outbox events for this case.');
+  await page.goto(origin+'/events/');
+  await page.locator('#cases option[value="'+id+'"]').waitFor({state:'attached'});
+  await expect(page.locator('#cases')).toBeEnabled();
+  await page.selectOption('#cases',id);
+  await expect(page.getByRole('status')).toContainText('5 of 5');
+  page.setDefaultTimeout(130000);
+  const received=post('/synthetic-webhook');
+  await page.getByRole('button',{name:'Send synthetic webhook'}).click();
+  const receipt=await received;
+  assert.equal(receipt.status(),202);
+  const {eventId}=await receipt.json();
+  assert.match(eventId,/^[0-9a-f-]{36}$/);
+  await expect(page.locator('article.done').filter({hasText:eventId})).toContainText('integration.synthetic.received',{timeout:35000});
+  console.log('Hono webhook matched the external Kafka projection by event ID.');
 } finally {await browser.close();}

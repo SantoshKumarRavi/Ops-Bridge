@@ -39,6 +39,26 @@ export function installIntake(app) {
     req.portfolioIdentity = {tenantId:'portfolio',sub:'portfolio-reviewer',roles:['compliance-reviewer']};
     next();
   });
+  app.post('/api/v1/cases/:id/synthetic-webhook',rateLimit({windowMs:60000,limit:6}),async(req,res)=>{
+    const secret=process.env.WEBHOOK_SYNTHETIC_SECRET;
+    if(!secret)return res.sendStatus(503);
+    if(!/^[0-9a-f-]{36}$/.test(req.params.id))return res.sendStatus(400);
+    try {
+      const item=await fetch('http://127.0.0.1:8001/api/v1/cases/'+req.params.id,{
+        headers:{'X-Internal-Service-Token':process.env.INTERNAL_SERVICE_TOKEN,'X-Tenant-Id':'portfolio'},
+        signal:AbortSignal.timeout(4000)
+      });
+      if(!item.ok)return res.sendStatus(item.status);
+      const result=await fetch('https://opsbridge-webhooks.onrender.com/webhooks/generic/synthetic',{
+        method:'POST',redirect:'error',signal:AbortSignal.timeout(100000),
+        headers:{'Content-Type':'application/json','X-OpsBridge-Webhook-Secret':secret},
+        body:JSON.stringify({caseId:req.params.id,tenantId:'portfolio'})
+      });
+      if(result.status!==202)return res.sendStatus(502);
+      return res.status(202).json(await result.json());
+    } catch {return res.sendStatus(503);}
+  });
+  app.use('/events',express.static('/gateway/src/events',{cacheControl:false}));
   app.use('/review',express.static('/srv/review',{cacheControl:false}));
   app.use(express.static('/srv/worker',{cacheControl:false}));
   app.use((req,res,next)=>{
