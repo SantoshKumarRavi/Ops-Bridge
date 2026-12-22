@@ -1,0 +1,4 @@
+**
+!infra/
+!infra/observability/
+!infra/observability/hosted/**

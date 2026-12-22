@@ -1,0 +1,11 @@
+apiVersion: 1
+providers:
+  - name: OpsBridge
+    orgId: 1
+    folder: OpsBridge
+    type: file
+    disableDeletion: true
+    editable: false
+    updateIntervalSeconds: 30
+    options:
+      path: /opt/monitor/dashboards

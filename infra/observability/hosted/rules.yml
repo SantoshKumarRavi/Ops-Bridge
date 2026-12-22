@@ -1,0 +1,12 @@
+groups:
+  - name: portfolio
+    rules:
+      - alert: DemoCollectorReceived
+        expr: opsbridge_demo_check == 1
+        labels: {severity: demo}
+        annotations:
+          summary: Synthetic startup check received by the OpenTelemetry Collector.
+      - alert: GoTelemetryUnavailable
+        expr: up{job="telemetry"} == 0
+        for: 2m
+        labels: {severity: critical}
