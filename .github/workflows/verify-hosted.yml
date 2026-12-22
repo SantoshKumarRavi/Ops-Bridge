@@ -5,7 +5,7 @@ on:
       scope:
         type: choice
         description: Hosted checks to run
-        options: [all, intake, workflows, research]
+        options: [all, intake, workflows, research, labs]
         default: all
 permissions:
   contents: read
@@ -27,7 +27,7 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
       - name: Check public health and authentication boundary
-        if: inputs.scope != 'research'
+        if: inputs.scope != 'research' && inputs.scope != 'labs'
         run: |
           curl -fsS --retry 4 --retry-all-errors --max-time 90 https://opsbridge-portfolio.onrender.com/health
           test "$(curl -sS -o /dev/null -w '%{http_code}' https://opsbridge-portfolio.onrender.com/api/v1/workflows)" = 401
@@ -61,3 +61,12 @@ jobs:
           curl -fsS --retry 4 --retry-all-errors --max-time 90 https://opsbridge-research.onrender.com/health
           test "$(curl -sS -o /dev/null -w '%{http_code}' https://opsbridge-research.onrender.com/research-api/studies)" = 401
           node scripts/verify_hosted_research.mjs
+
+      - name: Verify hosted recovery, projection rebuild and broker delivery
+        if: always() && !cancelled() && (inputs.scope == 'all' || inputs.scope == 'labs')
+        env:
+          PORTFOLIO_PASSWORD: ${{ secrets.OPSBRIDGE_SMOKE_PASSWORD }}
+        run: |
+          curl -fsS --retry 4 --retry-all-errors --max-time 90 https://opsbridge-labs.onrender.com/health
+          test "$(curl -sS -o /dev/null -w '%{http_code}' https://opsbridge-labs.onrender.com/)" = 401
+          node scripts/verify_hosted_labs.mjs
