@@ -10,11 +10,17 @@ def _producer_class():
 def dispatch_outbox(event_id):
  event=EventOutbox.objects.get(pk=event_id)
  if event.published_at:return
- producer=_producer_class()({'bootstrap.servers':os.getenv('KAFKA_BOOTSTRAP_SERVERS','localhost:9092'),'security.protocol':os.getenv('KAFKA_SECURITY_PROTOCOL','plaintext'),'enable.idempotence':True,'acks':'all'})
+ if os.getenv("OPSBRIDGE_KAFKA_JSON"):
+  from hosted_kafka import outbox_producer
+  producer=outbox_producer()
+ else:
+  producer=_producer_class()({'bootstrap.servers':os.getenv('KAFKA_BOOTSTRAP_SERVERS','localhost:9092'),'security.protocol':os.getenv('KAFKA_SECURITY_PROTOCOL','plaintext'),'enable.idempotence':True,'acks':'all'})
  delivery_errors=[]
  domain_event={'eventId':str(event.id),'eventType':event.event_type,'occurredAt':event.created_at.isoformat(),'tenantId':event.tenant_id,'caseId':event.aggregate_id,'payload':event.payload}
  if event.payload.get('correlationId') is not None:domain_event['correlationId']=event.payload['correlationId']
- producer.produce('opsbridge.domain.v1',key=event.aggregate_id,value=json.dumps(domain_event,default=str),on_delivery=lambda error,_message: delivery_errors.append(error) if error else None)
+ if os.getenv("OPSBRIDGE_KAFKA_JSON"):
+  domain_event["payload"] = {key:event.payload[key] for key in ("status","decision","version","suggestedNextStep","humanDecisionRequired") if key in event.payload}
+ producer.produce('opsbridge.domain.v1' ,key=event.aggregate_id,value=json.dumps(domain_event,default=str),on_delivery=lambda error,_message: delivery_errors.append(error) if error else None)
  remaining=producer.flush(10)
  if remaining or delivery_errors:raise RuntimeError('Kafka did not confirm delivery of the outbox event.')
  # Redis Pub/Sub is a best-effort live-update channel; Kafka remains durable.

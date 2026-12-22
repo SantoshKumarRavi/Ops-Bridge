@@ -10,6 +10,9 @@ apps/*/**
 !packages/
 !packages/**
 !services/
+!services/event-consumer/
+!services/event-consumer/*.py
+!services/event-consumer/requirements.txt
 !services/compliance-api/
 !services/compliance-api/**
 !services/api-gateway/
@@ -17,6 +20,7 @@ apps/*/**
 !services/api-gateway/src/**
 !infra/
 !infra/intake-start.sh
+!infra/hosted_kafka.py
 **/node_modules
 **/.env*
 **/dist

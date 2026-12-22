@@ -69,6 +69,29 @@ class CaseDetail(APIView):
   try:case=OnboardingCase.objects.prefetch_related('documents','audit_events').get(pk=case_id,tenant_id=tenant_id)
   except (OnboardingCase.DoesNotExist,ValueError):return Response({'error':'Case not found.'},status=404)
   return Response(CaseSerializer(case).data)
+class CaseProjection(APIView):
+ def get(self, request, case_id):
+  from django.db import connection
+  tenant_id = tenant(request)
+  if not tenant_id or not os.getenv("OPSBRIDGE_KAFKA_JSON"):
+   return Response({"error":"Projection unavailable."},status=404)
+  if not OnboardingCase.objects.filter(pk=case_id,tenant_id=tenant_id).exists():
+   return Response({"error":"Case not found."},status=404)
+  with connection.cursor() as cursor:
+   cursor.execute("""
+    SELECT o.id, o.event_type, o.published_at, c.consumed_at, c.summary
+    FROM onboarding_eventoutbox o LEFT JOIN consumed_domain_events c
+    ON c.event_id=o.id::text AND c.event_type=o.event_type
+    AND c.tenant_id=o.tenant_id AND c.aggregate_id=o.aggregate_id
+    WHERE o.tenant_id=%s AND o.aggregate_id=%s ORDER BY o.created_at
+   """, [tenant_id, str(case_id)])
+   rows=cursor.fetchall()
+  import json
+  return Response({"caseId":str(case_id),"events":[
+   {"id":str(uid),"type":kind,"published":sent is not None,"projected":received is not None,
+    "summaryKeys":sorted(json.loads(summary) if isinstance(summary,str) else summary or {})}
+   for uid,kind,sent,received,summary in rows]})
+
 class DocumentUpload(APIView):
  parser_classes=[MultiPartParser,FormParser]
  def post(self,request,case_id):

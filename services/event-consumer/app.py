@@ -102,15 +102,19 @@ def dead_letter(producer: Producer, message, reason: str) -> None:
 
 
 def consume_loop() -> None:
+    config = {"bootstrap.servers": KAFKA_SERVERS, "security.protocol": os.getenv("KAFKA_SECURITY_PROTOCOL", "plaintext")}
+    if os.getenv("OPSBRIDGE_KAFKA_JSON"):
+        from hosted_kafka import connection
+        config = connection()
     consumer = Consumer({
-        "bootstrap.servers": KAFKA_SERVERS,
-        "security.protocol": os.getenv("KAFKA_SECURITY_PROTOCOL", "plaintext"),
+        **config,
+        "queued.max.messages.kbytes": 2048,
         "group.id": GROUP_ID,
         "enable.auto.commit": False,
         "enable.auto.offset.store": False,
         "auto.offset.reset": "earliest",
     })
-    producer = Producer({"bootstrap.servers": KAFKA_SERVERS, "security.protocol": os.getenv("KAFKA_SECURITY_PROTOCOL", "plaintext"), "enable.idempotence": True, "acks": "all"})
+    producer = Producer({**config, "enable.idempotence": True, "acks": "all"})
     consumer.subscribe(["opsbridge.domain.v1", "opsbridge.domain.v2", "opsbridge.external.v1"])
     try:
         while not stop_event.is_set():

@@ -21,12 +21,17 @@ COPY --from=gateway /usr/local/bin/node /usr/local/bin/node
 COPY --from=gateway /gateway /gateway
 COPY services/compliance-api/requirements-test.txt ./
 RUN pip install --no-cache-dir -r requirements-test.txt gunicorn dj-database-url "psycopg[binary]"
+COPY services/event-consumer/requirements.txt /tmp/consumer.txt
+RUN pip install --no-cache-dir -r /tmp/consumer.txt
+COPY services/event-consumer/*.py /stream/services/event-consumer/
+COPY packages/contracts/events /stream/packages/contracts/events
+COPY infra/hosted_kafka.py /app/hosted_kafka.py
 COPY services/compliance-api/ ./
 COPY --from=ui /workspace/apps/worker-portal/out /srv/worker
 COPY --from=ui /workspace/apps/compliance-console/dist/compliance-console/browser /srv/review
 COPY infra/intake-start.sh /start.sh
 ENV APP_ENV=production NODE_ENV=production HOSTED_INTAKE=true DJANGO_SETTINGS_MODULE=config.portfolio_settings PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 COMPLIANCE_SERVICE_URL=http://127.0.0.1:8001
 RUN install -d -o 10001 -m 700 /home/intake
-ENV HOME=/home/intake
+ENV HOME=/home/intake PYTHONPATH=/app
 USER 10001
 CMD ["bash","/start.sh"]

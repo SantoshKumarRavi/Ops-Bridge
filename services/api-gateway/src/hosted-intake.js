@@ -42,7 +42,7 @@ export function installIntake(app) {
   app.use('/review',express.static('/srv/review',{cacheControl:false}));
   app.use(express.static('/srv/worker',{cacheControl:false}));
   app.use((req,res,next)=>{
-    if (!/^\/api\/v1\/(cases(?:\/[0-9a-f-]{36}(?:\/(?:documents|decision))?)?|voice\/contacts(?:\/eligibility)?|telemetry|realtime\/ticket)$/.test(req.path)) {
+    if (!/^\/api\/v1\/(cases(?:\/[0-9a-f-]{36}(?:\/(?:documents|decision|projection))?)?|voice\/contacts(?:\/eligibility)?|telemetry|realtime\/ticket)$/.test(req.path)) {
       return res.sendStatus(404);
     }
     next();

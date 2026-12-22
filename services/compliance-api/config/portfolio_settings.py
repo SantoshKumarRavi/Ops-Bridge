@@ -13,3 +13,4 @@ CELERY_TASK_DEFAULT_QUEUE = "portfolio-intake"
 CELERY_BROKER_TRANSPORT_OPTIONS = {"global_keyprefix": "intake:"}
 STORAGES["default"] = {"BACKEND": "onboarding.portfolio_storage.TextStorage"}
 PORTFOLIO_FANOUT = True
+CELERY_BEAT_SCHEDULE["publish-opsbridge-outbox"].update(schedule=10.0, options={"expires": 9})

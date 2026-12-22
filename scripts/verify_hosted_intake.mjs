@@ -96,4 +96,23 @@ try {
   assert.equal(telemetry.status(),202);
   assert.equal((await telemetry.json()).tenantId,'portfolio');
   console.log('Gateway-to-Go telemetry accepted the synthetic event.');
+  const expected = ['case.created','document.received','document.processed',
+    'case.ai_recommendation_updated','case.changes_requested'].sort();
+  const guest = await browser.newContext();
+  assert.equal((await guest.request.get(url+'/projection')).status(),401);
+  await guest.close();
+  await expect.poll(async()=>{
+    const response = await page.request.get(url+'/projection');
+    assert.equal(response.status(),200);
+    const projection = await response.json();
+    assert.equal(projection.caseId,id);
+    const events = projection.events;
+    assert.equal(new Set(events.map(e=>e.id)).size,events.length);
+    for(const entry of events){
+      assert.match(entry.id,/^[0-9a-f-]{36}$/);
+      assert.ok(entry.summaryKeys.every(key=>['status','suggestedNextStep','humanDecisionRequired','provider','type'].includes(key)));
+    }
+    return events.filter(e=>e.published && e.projected).map(e=>e.type).sort();
+  },{timeout:120000,intervals:[2000,4000,8000]}).toEqual(expected);
+  console.log('Kafka projection matched all five distinct outbox events for this case.');
 } finally {await browser.close();}

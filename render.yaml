@@ -104,6 +104,8 @@ services:
     buildFilter:
       paths:
         - infra/intake*
+        - infra/hosted_kafka.py
+        - services/event-consumer/**
         - apps/worker-portal/**
         - apps/compliance-console/**
         - packages/**
