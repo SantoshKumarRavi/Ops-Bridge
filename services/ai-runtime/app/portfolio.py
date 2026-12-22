@@ -90,6 +90,31 @@ async def app(scope, receive, send):
 
     if not path.startswith("/api/"):
         return await site(scope, receive, secure_send)
+    if path == "/api/v1/overview" and method == "GET":
+        import httpx
+        try:
+            async with httpx.AsyncClient(timeout=100, follow_redirects=False, trust_env=False) as client:
+                upstream = await client.get("https://opsbridge-intake.onrender.com/api/v1/cases?limit=50",
+                                            auth=("demo", password))
+            upstream.raise_for_status()
+            result = upstream.json()
+            items = []
+            for case in result["items"]:
+                item = {key: case.get(key) for key in (
+                    "id", "worker_name", "status", "role", "updated_at", "decision_reason"
+                )}
+                item["documents"] = [{"id": doc["id"]} for doc in case["documents"]]
+                item["audit_events"] = [
+                    {**{key: event[key] for key in ("id", "event_type", "actor_id", "created_at")},
+                     "details": {key: value for key, value in (event.get("details") or {}).items()
+                                 if key in ("provider", "model")}}
+                    for event in case["audit_events"]
+                ]
+                items.append(item)
+            return await JSONResponse({"items": items, "total": result["total"],
+                                       "next_cursor": result.get("next_cursor")})(scope, receive, secure_send)
+        except (httpx.HTTPError, KeyError, ValueError, TypeError):
+            return await JSONResponse({"detail": "Case overview unavailable."}, 503)(scope, receive, secure_send)
     relative = path.removeprefix("/api/v1")
     allowed = WORKFLOW_ROUTES.get(method)
     if not path.startswith("/api/v1/") or not allowed or not allowed.fullmatch(relative):

@@ -37,15 +37,15 @@ The [hosted check](https://github.com/SantoshKumarRavi/Ops-Bridge/actions/runs/5
 | Aiven Kafka Free | Versioned domain topics, external integrations and consumer dead letters | Private credentials, SASL over TLS. The hosted case publisher uses v1. The consumer also subscribes to v2. |
 | [Render research](https://opsbridge-research.onrender.com/research.html) | React, Express and MongoDB 7 | Interview, eligibility and simulated credit [verified](https://github.com/SantoshKumarRavi/Ops-Bridge/actions/runs/51014219038). MongoDB is internal and temporary. |
 | [Render labs](https://opsbridge-labs.onrender.com/) | FastAPI, Saga, CQRS, SQLite, integration adapters for RabbitMQ, Redis and NATS | Fixed synthetic examples. The brokers listen on loopback. SQLite files are scoped to one exercise. |
-| Render PostgreSQL 18 | Cases, document samples, audit events, outbox, workflow graphs, runs and checkpoints | Private database shared by the hosted services. Provisioned December 8. |
+| [Neon Free PostgreSQL 18](https://neon.com/pricing) | Cases, document samples, audit events, outbox, workflow graphs, runs and checkpoints | The authenticated database uses TLS with certificate verification. Migration checked 28 tables, 260 rows and sequence values. |
 | Render Key Value, Valkey 8 | Celery broker, Express rate limiting, ticket use and event fanout | Private. Volatile on Free. No public endpoint. |
 | [GitHub Pages](https://santoshkumarravi.github.io/Ops-Bridge/) | Hub, [Next.js careers](https://santoshkumarravi.github.io/Ops-Bridge/careers/) and [React patterns](https://santoshkumarravi.github.io/Ops-Bridge/patterns/) | Checked role navigation and completed and undid a mock review. |
 
 ## Hosting limits and work still open
 
-[Render Free](https://render.com/docs/free) shares 750 monthly service hours across the workspace. Sleeping services may take a minute to wake. PostgreSQL expires after 30 days, around January 7, 2027 for this database. No paid upgrade or automatic renewal is authorized. There is no demonstrated backup, disaster recovery, multi-zone failover, or production capacity guarantee.
+[Render Free](https://render.com/docs/free) shares 750 monthly service hours across the workspace. Sleeping services may take a minute to wake. The original Render database expires around January 7, 2027. Both hosts now use Neon. The old database is a pre-cutover snapshot only. No paid upgrade or automatic renewal is authorized. There is no demonstrated backup, disaster recovery, multi-zone failover, or production capacity guarantee.
 
-The intake worker uses Valkey. RabbitMQ runs separately in the integration lab. The React workflow editor is hosted independently from the full operations dashboard. Keycloak, the monitoring stack, other database adapters, the standalone agent frameworks and the additional platform labs below are outside this verified coverage. External messaging, recruiting actions, payments and real provider calls remain disabled.
+The intake worker uses Valkey. RabbitMQ runs separately in the integration lab. The [React overview](https://opsbridge-portfolio.onrender.com/?view=operations) requests a limited set of fields from intake and refreshes on demand. Keycloak, the monitoring stack, other database adapters, the standalone agent frameworks and the additional platform labs below are outside this verified coverage. External messaging, recruiting actions, payments and real provider calls remain disabled.
 
 ## Full Compose reference
 

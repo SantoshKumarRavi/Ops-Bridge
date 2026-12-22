@@ -7,10 +7,12 @@ import './style.css';
 import { recruitingGraph } from './recruiting';
 
 const hostedWorkflows = import.meta.env.VITE_HOSTED_WORKFLOWS === 'true';
+const hostedOverview = hostedWorkflows && new URLSearchParams(location.search).get('view') === 'operations';
+const showCases = !hostedWorkflows || hostedOverview;
 const apiUrl = import.meta.env.VITE_API_URL ?? 'http://localhost:8080/api/v1';
-const workerUrl = import.meta.env.VITE_WORKER_PORTAL_URL ?? 'http://localhost:3000';
-const reviewUrl = import.meta.env.VITE_COMPLIANCE_CONSOLE_URL ?? 'http://localhost:4200';
-const integrationUrl = import.meta.env.VITE_INTEGRATION_CONSOLE_URL ?? 'http://localhost:4173';
+const workerUrl = hostedWorkflows ? 'https://opsbridge-intake.onrender.com/' : import.meta.env.VITE_WORKER_PORTAL_URL ?? 'http://localhost:3000';
+const reviewUrl = hostedWorkflows ? 'https://opsbridge-intake.onrender.com/review/' : import.meta.env.VITE_COMPLIANCE_CONSOLE_URL ?? 'http://localhost:4200';
+const integrationUrl = hostedWorkflows ? 'https://opsbridge-connectors.onrender.com/' : import.meta.env.VITE_INTEGRATION_CONSOLE_URL ?? 'http://localhost:4173';
 const creatorDefault = 'SantoshKumarRavi';
 const readable = (value: string) => value.replaceAll('_', ' ').replace(/\b\w/g, letter => letter.toUpperCase());
 type Node = {id: string; type: string; label: string; settings: Record<string, unknown>; position: {x: number; y: number}};
@@ -100,13 +102,13 @@ function App({auth}: {auth: ReturnType<typeof createOpsBridgeAuth>}) {
   }, [headers]);
 
   const refresh = React.useCallback(async () => {
-    if (hostedWorkflows) return;
+    if (!showCases) return;
     if (refreshing.current) return;
     refreshing.current = true;
-    try { setPage(await api.listCases()); setError(''); }
+    try { setPage(hostedOverview ? await request('/overview') : await api.listCases()); setError(''); }
     catch { setError('The case service is unavailable. Try refreshing.'); }
     finally { refreshing.current = false; }
-  }, [api]);
+  }, [api, request]);
 
   const loadWorkflow = React.useCallback(async (id?: string) => {
     const result = await request('/workflows');
@@ -118,6 +120,7 @@ function App({auth}: {auth: ReturnType<typeof createOpsBridgeAuth>}) {
 
   React.useEffect(() => {
     void refresh();
+    if (hostedWorkflows) return;
     const poll = window.setInterval(() => { if (!document.hidden) void refresh(); }, 8000);
     const focus = () => void refresh();
     window.addEventListener('focus', focus);
@@ -126,6 +129,7 @@ function App({auth}: {auth: ReturnType<typeof createOpsBridgeAuth>}) {
 
   React.useEffect(() => {
     let active = true;
+    if (hostedOverview) return;
     void Promise.all([request('/workflows/nodes'), request('/workflows')]).then(async ([nodeResponse, wfResponse]) => {
       if (!active) return;
       setCatalog(nodeResponse.nodes);
@@ -309,20 +313,21 @@ function App({auth}: {auth: ReturnType<typeof createOpsBridgeAuth>}) {
       <div className="brand"><span className="brand-icon">O</span><b>opsbridge</b></div>
       <div className="workspace">DEMO WORKSPACE</div>
       <nav>
-        <a className="active" href="#overview" aria-current="page"><Activity size={18}/> Overview</a>
+        <a className={showCases ? "active" : ""} href={hostedWorkflows ? "?view=operations" : "#overview"} aria-current={showCases ? "page" : undefined}><Activity size={18}/> Overview</a>
         {!hostedWorkflows && ["localhost","127.0.0.1"].includes(location.hostname) && <a href="http://127.0.0.1:5186/research.html" title="Start npm run research first"><Search size={18}/> Research studio</a>}
-        <a href="#workflows"><WorkflowIcon size={18}/> Workflow builder</a>
-        {!hostedWorkflows && <><a href={workerUrl}><Users size={18}/> Worker portal</a>
+        {hostedWorkflows && <><a href="https://opsbridge-research.onrender.com/research.html"><Search size={18}/> Research studio</a><a href="https://opsbridge-intake.onrender.com/events/"><Activity size={18}/> Case events</a></>}
+        <a className={showCases ? "" : "active"} href={hostedOverview ? "/#workflows" : "#workflows"}><WorkflowIcon size={18}/> Workflow builder</a>
+        <a href={workerUrl}><Users size={18}/> Worker portal</a>
         <a href={reviewUrl}><ShieldCheck size={18}/> Review queue</a>
-        <a href={integrationUrl}><Plug size={18}/> Integrations</a></>}
+        <a href={integrationUrl}><Plug size={18}/> Integrations</a>
       </nav>
       <div className="side-bottom"><div><b>{auth.displayName}</b><small>Workspace operator</small></div></div>
     </aside>
     <main id="overview">
-      <header><div><small>WORKSPACE / OPERATIONS</small><h1>{hostedWorkflows ? 'Workflow workspace' : 'Onboarding overview'}</h1></div><div className="header-actions">{auth.enabled && <button className="secondary" onClick={() => void auth.logout()}>Sign out</button>}{!hostedWorkflows && <a className="primary" href={workerUrl}>+ New worker</a>}</div></header>
-      {!hostedWorkflows && <section className="metrics" aria-label="Case counts"><Metric title="Total cases" value={page?.total} icon={<Users/>}/><Metric title="Processing" value={page && cases.filter(item => item.status === 'processing').length} icon={<Clock3/>}/><Metric title="Needs review" value={page && cases.filter(item => item.status === 'review_required').length} icon={<FileCheck2/>}/><Metric title="Approved" value={page && cases.filter(item => item.status === 'approved').length} icon={<ShieldCheck/>}/></section>}
+      <header><div><small>WORKSPACE / OPERATIONS</small><h1>{!showCases ? 'Workflow workspace' : 'Onboarding overview'}</h1></div><div className="header-actions">{auth.enabled && <button className="secondary" onClick={() => void auth.logout()}>Sign out</button>}{showCases && <a className="primary" href={workerUrl}>+ New worker</a>}</div></header>
+      {showCases && <section className="metrics" aria-label="Case counts"><Metric title="Total cases" value={page?.total} icon={<Users/>}/><Metric title="Processing" value={page && cases.filter(item => item.status === 'processing').length} icon={<Clock3/>}/><Metric title="Needs review" value={page && cases.filter(item => item.status === 'review_required').length} icon={<FileCheck2/>}/><Metric title="Approved" value={page && cases.filter(item => item.status === 'approved').length} icon={<ShieldCheck/>}/></section>}
 
-      <section className="panel workflow-panel" id="workflows">
+      {!hostedOverview && <section className="panel workflow-panel" id="workflows">
         <div className="workflow-head"><div><small>USER-AUTHORED · LANGGRAPH RUNTIME</small><h2>Workflow builder</h2><p>Create nodes and edges in this UI, then save a versioned graph that the runtime compiles and executes.</p></div><div className="workflow-head-actions"><select aria-label="Select workflow" value={workflow?.id ?? ''} onChange={event => {const picked = workflows.find(item => item.id === event.target.value); setWorkflow(picked); setCreatorName(picked?.creatorName ?? creatorDefault); setSelectedNode(picked?.nodes[0]?.id ?? ''); setActiveRun(undefined);}}>{workflows.map(item => <option key={item.id} value={item.id}>{item.name} · v{item.version}</option>)}</select><button className="secondary" onClick={() => void createWorkflow()} disabled={busy}><Plus size={15}/> New workflow</button><button className="secondary" onClick={() => void createWorkflow(true)} disabled={busy}>Blank workflow</button><button className="secondary" onClick={() => void createRecruitingWorkflow()} disabled={busy}>Recruiting template</button></div></div>
         <div className="workflow-meta"><label>Workflow name<input aria-label="Workflow name" value={workflow?.name ?? ''} onChange={event => workflow && setWorkflow({...workflow, name: event.target.value})}/></label><label>Creator shown in UI<input aria-label="Workflow creator" value={creatorName} onChange={event => setCreatorName(event.target.value)} maxLength={120}/></label><span>Author account · <b>@SantoshKumarRavi</b></span><span>Version · <b>{workflow?.version ?? '—'}</b></span></div>
         <div className="editor-tools">
@@ -383,9 +388,9 @@ function App({auth}: {auth: ReturnType<typeof createOpsBridgeAuth>}) {
         </>}
         {activeRun && <RunDetails run={activeRun}/>}
         {notice && <p className="feedback success" role="status">{notice}</p>}{error && <p className="feedback error" role="alert">{error}</p>}
-      </section>
+      </section>}
 
-      {!hostedWorkflows && <section className="panel case-panel"><div className="panel-head"><div><h2>Recent onboarding cases</h2><p>Track documents, decisions, and case activity.</p></div><label className="search"><Search size={16}/><input aria-label="Search worker or case" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search worker or case"/></label></div>{error && <p className="case-feedback" role="alert">{error}</p>}{!page && !error && <p className="case-feedback" role="status">Loading cases…</p>}{page && !visible.length && <p className="case-feedback">{query ? 'No matching cases.' : 'No cases yet. Add a worker to get started.'}</p>}{visible.length > 0 && <div className="table-wrap"><table><thead><tr><th>Worker</th><th>Role</th><th>Status</th><th>Documents</th><th>Updated</th><th>Activity</th></tr></thead><tbody>{visible.map(item => <tr key={item.id}><td><b>{item.worker_name}</b><small>{item.id.slice(0, 8)}</small></td><td>{item.role || 'Unspecified role'}</td><td><span className={`badge ${item.status}`}>{readable(item.status)}</span></td><td>{item.documents.length}</td><td>{new Date(item.updated_at).toLocaleString()}</td><td><button className="icon" aria-label={`View activity for ${item.worker_name}`} aria-expanded={selectedId === item.id} onClick={() => setSelectedId(selectedId === item.id ? '' : item.id)}><ArrowUpRight size={17}/></button></td></tr>)}</tbody></table></div>}<footer><span>{page && `Showing ${visible.length} of ${page.total} cases${page.next_cursor ? ' · Status counts reflect recent cases' : ''}`}</span><button onClick={() => void refresh()}>Refresh cases</button></footer></section>}
+      {showCases && <section className="panel case-panel"><div className="panel-head"><div><h2>Recent onboarding cases</h2><p>Track documents, decisions, and case activity.</p></div><label className="search"><Search size={16}/><input aria-label="Search worker or case" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search worker or case"/></label></div>{error && <p className="case-feedback" role="alert">{error}</p>}{!page && !error && <p className="case-feedback" role="status">Loading cases…</p>}{page && !visible.length && <p className="case-feedback">{query ? 'No matching cases.' : 'No cases yet. Add a worker to get started.'}</p>}{visible.length > 0 && <div className="table-wrap"><table><thead><tr><th>Worker</th><th>Role</th><th>Status</th><th>Documents</th><th>Updated</th><th>Activity</th></tr></thead><tbody>{visible.map(item => <tr key={item.id}><td><b>{item.worker_name}</b><small>{item.id.slice(0, 8)}</small></td><td>{item.role || 'Unspecified role'}</td><td><span className={`badge ${item.status}`}>{readable(item.status)}</span></td><td>{item.documents.length}</td><td>{new Date(item.updated_at).toLocaleString()}</td><td><button className="icon" aria-label={`View activity for ${item.worker_name}`} aria-expanded={selectedId === item.id} onClick={() => setSelectedId(selectedId === item.id ? '' : item.id)}><ArrowUpRight size={17}/></button></td></tr>)}</tbody></table></div>}<footer><span>{page && `Showing ${visible.length} of ${page.total} cases${page.next_cursor ? ' · Status counts reflect recent cases' : ''}`}</span><button onClick={() => void refresh()}>Refresh cases</button></footer></section>}
       {selected && <section className="panel case-activity" aria-label="Case activity"><h2>{selected.worker_name} · Case activity</h2><p>{selected.id}</p>{selected.decision_reason && <p><b>Decision reason</b> · {selected.decision_reason}</p>}<ol>{selected.audit_events.map(event => <li key={event.id}><b>{readable(event.event_type.replaceAll('.', ' · '))}</b><span>{event.actor_id} · {new Date(event.created_at).toLocaleString()}</span>{typeof event.details.provider === 'string' && <span>Extraction provider · {event.details.provider}{typeof event.details.model === 'string' && event.details.model !== 'none' ? ` · ${event.details.model}` : ''}</span>}</li>)}</ol></section>}
     </main>
   </div>;

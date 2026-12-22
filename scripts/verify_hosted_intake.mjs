@@ -129,4 +129,15 @@ try {
   assert.match(eventId,/^[0-9a-f-]{36}$/);
   await expect(page.locator('article.done').filter({hasText:eventId})).toContainText('integration.synthetic.received',{timeout:35000});
   console.log('Hono webhook matched the external Kafka projection by event ID.');
+  const operations='https://opsbridge-portfolio.onrender.com';
+  const dashboard=await browser.newContext({httpCredentials:{username:'demo',password,origin:operations}});
+  const overview=await dashboard.newPage();
+  await overview.goto(operations+'/?view=operations',{timeout:120000});
+  await overview.getByLabel('Search worker or case').fill(id);
+  await overview.getByRole('button',{name:'View activity for '+name,exact:true}).click({timeout:110000});
+  const history=overview.getByRole('region',{name:'Case activity'});
+  await expect(history).toContainText(id);
+  await expect(history).toContainText('portfolio-reviewer');
+  await dashboard.close();
+  console.log('React overview passed case search and decision audit for the same ID.');
 } finally {await browser.close();}
