@@ -9,6 +9,10 @@ TENANT=os.getenv('OPSBRIDGE_MCP_TENANT_ID','demo-tenant')
 
 def request_headers():
     headers={'X-Tenant-Id':TENANT}
+    if GATEWAY == 'https://opsbridge-intake.onrender.com/api/v1' and os.getenv('PORTFOLIO_PASSWORD'):
+        import base64
+        headers['Authorization']='Basic '+base64.b64encode(('demo:'+os.environ['PORTFOLIO_PASSWORD']).encode()).decode()
+        return headers
     token=os.getenv('OPSBRIDGE_MCP_ACCESS_TOKEN')
     if token:headers['Authorization']=f'Bearer {token}'
     return headers
@@ -22,16 +26,19 @@ def list_onboarding_cases(status:str|None=None,limit:int=20,cursor:str|None=None
     if status:params['status']=status
     if cursor:params['cursor']=cursor
     try:
-        with httpx.Client(timeout=10) as client:
+        with httpx.Client(timeout=95 if os.getenv('PORTFOLIO_PASSWORD') else 10) as client:
             response=client.get(f'{GATEWAY}/cases',headers=request_headers(),params=params);response.raise_for_status();return response.json()
     except httpx.HTTPError as exc:return {'error':'OpsBridge API is unavailable or denied this request.','reason':type(exc).__name__}
 
 @mcp.tool()
 def get_onboarding_case(case_id:str)->dict:
     """Read one case and its audit timeline for the configured tenant."""
+    if os.getenv('PORTFOLIO_PASSWORD'):
+        from uuid import UUID
+        case_id = str(UUID(case_id))
     if not case_id or len(case_id)>80:raise ValueError('case_id is invalid')
     try:
-        with httpx.Client(timeout=10) as client:
+        with httpx.Client(timeout=95 if os.getenv('PORTFOLIO_PASSWORD') else 10) as client:
             response=client.get(f'{GATEWAY}/cases/{case_id}',headers=request_headers());response.raise_for_status();return response.json()
     except httpx.HTTPError as exc:return {'error':'Case is unavailable or access was denied.','reason':type(exc).__name__}
 

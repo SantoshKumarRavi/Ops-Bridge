@@ -1,0 +1,10 @@
+**
+!services/
+!services/agent-framework-lab/
+!services/agent-framework-lab/requirements.txt
+!services/agent-framework-lab/app.py
+!services/mcp-server/
+!services/mcp-server/requirements.txt
+!services/mcp-server/server.py
+!infra/
+!infra/agents.py

@@ -12,6 +12,8 @@ class ReviewInput(BaseModel):
 
 
 def provider_settings() -> tuple[str, str, str, str]:
+    if os.getenv("HOSTED_AGENT_FIXTURE") == "true":
+        return "simulated", "synthetic-fixture", "gpt-4o-mini", "http://127.0.0.1:8181/v1"
     if key := os.getenv('OPENROUTER_API_KEY', '').strip():
         model = os.getenv('OPENROUTER_MODEL', '').strip() or 'liquid/lfm-3-1.7b:free'
         return 'openrouter', key, model, 'https://openrouter.ai/api/v1'
