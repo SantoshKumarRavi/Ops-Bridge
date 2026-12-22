@@ -19,6 +19,7 @@ try {
   const click = (name) =>
     page.getByRole("button", { name, exact: true }).click();
   await page.goto(origin + "/research.html");
+  await click("New study");
   await click("Create study");
   await click("No");
   await page.getByText(/Screened out/).waitFor();
