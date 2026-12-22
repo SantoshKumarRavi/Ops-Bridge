@@ -35,6 +35,9 @@ async def lifespan(_):
     if os.environ.get("LLM_FALLBACK_PROVIDERS", "").strip():
         raise RuntimeError("Provider fallbacks must be disabled for the portfolio service.")
     os.environ["LLM_FALLBACK_PROVIDERS"] = ""
+    if os.getenv("DB_MAINTENANCE") == "true":
+        yield
+        return
     async with runtime.router.lifespan_context(runtime):
         yield
 
@@ -50,7 +53,10 @@ async def app(scope, receive, send):
         return await site(scope, receive, send)
     path, method = scope["path"], scope["method"]
     if path == "/health" and method == "GET":
-        return await JSONResponse({"status": "ok"})(scope, receive, send)
+        return await JSONResponse({"status": "ok", "maintenance": os.getenv("DB_MAINTENANCE") == "true"})(scope, receive, send)
+    if os.getenv("DB_MAINTENANCE") == "true" and path.startswith("/api/"):
+        return await JSONResponse({"message": "Database maintenance. Please retry shortly."}, 503,
+                                  headers={"Retry-After": "180"})(scope, receive, send)
 
     headers = Headers(scope=scope)
     if path in {"/v1/extract", "/v1/recommend"} and method == "POST":
