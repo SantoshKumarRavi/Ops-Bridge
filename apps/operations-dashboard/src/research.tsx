@@ -183,7 +183,7 @@ function Studio() {
           </button>
         ))}
         <footer>
-          Local sandbox
+          {location.protocol === "https:" ? "Hosted demo · Data may reset" : "Local sandbox"}
           <br />
           Synthetic panel · Simulated USD
         </footer>

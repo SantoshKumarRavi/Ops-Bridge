@@ -1,5 +1,5 @@
 import express from "express";
-import { randomUUID } from "node:crypto";
+import { randomUUID, timingSafeEqual } from "node:crypto";
 import { MongoClient } from "mongodb";
 import { MongoMemoryServer } from "mongodb-memory-server-core";
 import { mkdir } from "node:fs/promises";
@@ -78,20 +78,28 @@ const filter = (s) => ({
 });
 export async function start({ directory, port = 0, assets } = {}) {
   if (directory) await mkdir(directory, { recursive: true });
-  const mongo = await MongoMemoryServer.create({
+  const hosted = process.env.HOSTED_RESEARCH === "true";
+  const remote = hosted && process.env.RESEARCH_MONGODB_URI;
+  const password = process.env.PORTFOLIO_PASSWORD;
+  const hostname = process.env.RENDER_EXTERNAL_HOSTNAME;
+  if (hosted && (!hostname || !password || password.length < 16)) {
+    throw new Error("The hosted research service requires a hostname and password.");
+  }
+  const mongo = remote ? null : await MongoMemoryServer.create({
     instance: {
-      launchTimeout: 60000,
+      launchTimeout: 90000,
+      ...(hosted ? {args:["--wiredTigerCacheSizeGB","0.25","--setParameter","diagnosticDataCollectionEnabled=false"]} : {}),
       dbPath: directory,
       storageEngine: "wiredTiger",
       ip: "127.0.0.1",
     },
   });
-  const client = new MongoClient(mongo.getUri());
+  const client = new MongoClient(remote || mongo.getUri(), {maxPoolSize: 6});
   let server;
   async function close() {
     if (server) await new Promise((resolve) => server.close(resolve));
     await client.close();
-    await mongo.stop({ doCleanup: !directory });
+    await mongo?.stop({ doCleanup: !directory });
   }
   try {
     const db = client.db("research");
@@ -111,11 +119,30 @@ export async function start({ directory, port = 0, assets } = {}) {
       );
     }
     const app = express();
+    app.disable("x-powered-by");
+    if (hosted) {
+      const expected = Buffer.from("Basic " + Buffer.from("demo:" + password).toString("base64"));
+      app.get("/health", async (_req,res) => {
+        await db.command({ping:1});
+        res.json({status:"ok",storage:remote ? "managed-mongodb" : "temporary-mongodb"});
+      });
+      app.use((req,res,next) => {
+        const auth = Buffer.from(req.get("authorization") || "");
+        if (auth.length !== expected.length || !timingSafeEqual(auth, expected)) {
+          return res.set("WWW-Authenticate",'Basic realm="OpsBridge research"').sendStatus(401);
+        }
+        if (req.method === "POST" && req.headers.origin !== "https://" + hostname) return res.sendStatus(403);
+        res.set("Content-Security-Policy","default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'");
+        res.set("X-Content-Type-Options","nosniff");
+        next();
+      });
+      app.get("/", (_req,res)=>res.redirect("/research.html"));
+    }
     app.use((req, res, next) => {
       if (
-        req.hostname !== "127.0.0.1" ||
+        req.hostname !== (hosted ? hostname : "127.0.0.1") ||
         (req.headers.origin &&
-          req.headers.origin !== "http://" + req.headers.host)
+          req.headers.origin !== (hosted ? "https://" + hostname : "http://" + req.headers.host))
       )
         return res.sendStatus(403);
       if (req.method === "POST" && !req.is("application/json"))
@@ -278,7 +305,7 @@ export async function start({ directory, port = 0, assets } = {}) {
     );
     server = await new Promise((resolve, reject) => {
       const listener = app
-        .listen(port, "127.0.0.1", () => resolve(listener))
+        .listen(port, hosted ? "0.0.0.0" : "127.0.0.1", () => resolve(listener))
         .on("error", reject);
     });
     return { close, url: "http://127.0.0.1:" + server.address().port };

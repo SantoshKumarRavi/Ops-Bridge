@@ -195,6 +195,27 @@ services:
         value: https://opsbridge-intake.onrender.com/api/v1
       - key: ALLOWED_ORIGINS
         value: https://opsbridge-intake.onrender.com
+  - type: web
+    name: opsbridge-research
+    runtime: docker
+    plan: free
+    region: oregon
+    branch: codex/opsbridge-free-demo
+    dockerContext: .
+    dockerfilePath: ./infra/research.Dockerfile
+    healthCheckPath: /health
+    buildFilter:
+      paths:
+        - services/api-gateway/research/**
+        - apps/operations-dashboard/src/research*
+        - apps/operations-dashboard/research.html
+        - infra/research*
+    envVars:
+      - key: PORTFOLIO_PASSWORD
+        fromService:
+          type: web
+          name: opsbridge-portfolio
+          envVarKey: PORTFOLIO_PASSWORD
 databases:
   - name: opsbridge-portfolio-db
     plan: free
