@@ -38,7 +38,7 @@ def transfer():
     with psycopg.connect(source, connect_timeout=10, autocommit=True) as src, psycopg.connect(
         target, connect_timeout=15, autocommit=True
     ) as dst:
-        if not dst.info.ssl_in_use or not dst.info.host.endswith(".neon.tech") or src.info.host == dst.info.host:
+        if not dst.execute("SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()").fetchone()[0] or not dst.info.host.endswith(".neon.tech") or src.info.host == dst.info.host:
             raise RuntimeError("Unexpected transfer endpoints")
         print("Target TLS connected, PostgreSQL", dst.info.server_version)
         expected = fingerprint(src)

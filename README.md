@@ -8,7 +8,7 @@ This repository is intentionally a broad learning and portfolio system. Each fra
 
 [Open the hosted demo](https://santoshkumarravi.github.io/Ops-Bridge/) and see the [verified service map](docs/service-deployments.md). Use synthetic data only.
 
-See the [service deployment map](docs/service-deployments.md) for the Render result, working local links and ports for each service.
+Trace a case in the [Kafka event viewer](https://opsbridge-intake.onrender.com/events/), open [Research Studio](https://opsbridge-research.onrender.com/research.html) or run the [architecture labs](https://opsbridge-labs.onrender.com/). See the [hosted test run](https://github.com/SantoshKumarRavi/Ops-Bridge/actions/runs/51017466607).
 
 Run `npm run research` to open the local [Research studio](docs/research-studio.md) for the CleverX interview. The guide includes setup, a live race for the last seat, an interview script and measured results.
 

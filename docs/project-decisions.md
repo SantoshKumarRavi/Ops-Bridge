@@ -1,5 +1,10 @@
 # OpsBridge project decisions and status
 
+## 2026-12-22 hosted interview environment
+
+The [service map](service-deployments.md) records the public endpoints and remaining limits. GitHub Pages links the demos. Render hosts grouped application processes. Aiven Free carries filtered domain and webhook events. RabbitMQ and NATS are isolated lab brokers. The [hosted suite](https://github.com/SantoshKumarRavi/Ops-Bridge/actions/runs/51017466607) verified the case lifecycle, workflows, research and messaging exercises. Use only synthetic inputs and zero-cost hosting.
+
+
 Last consolidated: 2026-12-07. This is the durable index for project decisions made during planning and follow-up conversations. Use the linked detailed documents for implementation evidence and full inventories. Keep this page concise and update it when a project-level decision changes.
 
 ## Goal
