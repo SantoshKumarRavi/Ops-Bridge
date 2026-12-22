@@ -1,0 +1,11 @@
+**
+!services/
+!services/cqrs-lab/
+!services/cqrs-lab/cqrs.py
+!services/saga-lab/
+!services/saga-lab/saga.py
+!services/integration-lab/
+!services/integration-lab/app.py
+!infra/
+!infra/hosted_labs.py
+!infra/labs-start.sh

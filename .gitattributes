@@ -1,2 +1,3 @@
 infra/localstack/*.sh text eol=lf
 infra/intake-start.sh text eol=lf
+infra/labs-start.sh text eol=lf

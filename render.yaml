@@ -245,6 +245,28 @@ services:
           type: web
           name: opsbridge-intake
           envVarKey: WEBHOOK_SYNTHETIC_SECRET
+  - type: web
+    name: opsbridge-labs
+    runtime: docker
+    plan: free
+    region: oregon
+    branch: codex/opsbridge-free-demo
+    dockerContext: .
+    dockerfilePath: ./infra/labs.Dockerfile
+    healthCheckPath: /health
+    buildFilter:
+      paths:
+        - infra/labs*
+        - infra/hosted_labs.py
+        - services/integration-lab/**
+        - services/cqrs-lab/**
+        - services/saga-lab/**
+    envVars:
+      - key: PORTFOLIO_PASSWORD
+        fromService:
+          type: web
+          name: opsbridge-portfolio
+          envVarKey: PORTFOLIO_PASSWORD
 databases:
   - name: opsbridge-portfolio-db
     plan: free
