@@ -28,6 +28,9 @@ def command(tool, dsn, *args):
     proc = subprocess.run(["/tools/" + tool, "--no-password", "--dbname", settings["dbname"], *args],
                           env=env, capture_output=True, timeout=120)
     if proc.returncode:
+        for marker in (b"could not connect", b"permission denied", b"already exists", b"version mismatch", b"error while loading shared libraries", b"unrecognized configuration parameter", b"could not execute query", b"missing", b"no matching tables"):
+            if marker in proc.stderr.lower():
+                print(tool, marker.decode())
         raise RuntimeError(tool + " did not complete")
     print(tool, "completed")
 
@@ -38,7 +41,7 @@ def transfer():
     with psycopg.connect(source, connect_timeout=10, autocommit=True) as src, psycopg.connect(
         target, connect_timeout=15, autocommit=True
     ) as dst:
-        if not dst.execute("SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()").fetchone()[0] or not dst.info.host.endswith(".neon.tech") or src.info.host == dst.info.host:
+        if not dst.pgconn.ssl_in_use or conninfo_to_dict(target).get("sslmode") != "verify-full" or not dst.info.host.endswith(".neon.tech") or src.info.host == dst.info.host:
             raise RuntimeError("Unexpected transfer endpoints")
         print("Target TLS connected, PostgreSQL", dst.info.server_version)
         expected = fingerprint(src)
@@ -64,5 +67,5 @@ if __name__ == "__main__" and os.getenv("OPSBRIDGE_NEON_URL"):
     try:
         transfer()
     except Exception as exc:
-        print("Transfer stopped at", type(exc).__name__, getattr(exc, "sqlstate", None))
+        print("Transfer stopped at", type(exc).__name__, getattr(exc, "sqlstate", None), str(exc) if type(exc) is RuntimeError else "")
         raise SystemExit(1) from None
