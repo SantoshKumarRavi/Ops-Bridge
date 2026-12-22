@@ -24,7 +24,7 @@ export function installIntake(app) {
     try {
       const upstream = await fetch('http://127.0.0.1:8001/health',{signal:AbortSignal.timeout(3000)});
       if (!upstream.ok) throw new Error('Compliance unavailable');
-      res.json({status:'ok',service:'api-gateway',compliance:'ok',identity:'portfolio',maintenance:process.env.DB_MAINTENANCE==='true'});
+      res.json({status:'ok',service:'api-gateway',compliance:'ok',identity:'portfolio',storage:new URL(process.env.DATABASE_URL).hostname.endsWith('.neon.tech')?'neon':'postgres',maintenance:process.env.DB_MAINTENANCE==='true'});
     } catch { res.status(503).json({status:'starting'}); }
   });
   app.use(rateLimit({windowMs:60000,limit:20,skipSuccessfulRequests:true}));

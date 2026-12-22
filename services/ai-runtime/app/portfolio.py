@@ -53,7 +53,7 @@ async def app(scope, receive, send):
         return await site(scope, receive, send)
     path, method = scope["path"], scope["method"]
     if path == "/health" and method == "GET":
-        return await JSONResponse({"status": "ok", "maintenance": os.getenv("DB_MAINTENANCE") == "true"})(scope, receive, send)
+        return await JSONResponse({"status": "ok", "storage": "neon" if ".neon.tech/" in os.getenv("DATABASE_URL", "") else "postgres", "maintenance": os.getenv("DB_MAINTENANCE") == "true"})(scope, receive, send)
     if os.getenv("DB_MAINTENANCE") == "true" and path.startswith("/api/"):
         return await JSONResponse({"message": "Database maintenance. Please retry shortly."}, 503,
                                   headers={"Retry-After": "180"})(scope, receive, send)

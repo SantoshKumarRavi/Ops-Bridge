@@ -20,6 +20,3 @@ apps/*/**
 **/.angular
 **/coverage
 **/*.apk
-
-!infra/
-!infra/portfolio-copy.py

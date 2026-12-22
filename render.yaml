@@ -16,13 +16,11 @@ services:
         - infra/portfolio*
     envVars:
       - key: DB_COPY
-        value: "true"
+        value: "false"
       - key: DB_MAINTENANCE
-        value: "true"
-      - key: DATABASE_URL
-        fromDatabase:
-          name: opsbridge-portfolio-db
-          property: connectionString
+        value: "false"
+      - key: OPSBRIDGE_NEON_URL
+        sync: false
       - key: PORTFOLIO_PASSWORD
         sync: false
       - key: INTERNAL_SERVICE_TOKEN
@@ -117,11 +115,12 @@ services:
         - services/compliance-api/**
     envVars:
       - key: DB_MAINTENANCE
-        value: "true"
+        value: "false"
       - key: DATABASE_URL
-        fromDatabase:
-          name: opsbridge-portfolio-db
-          property: connectionString
+        fromService:
+          type: web
+          name: opsbridge-portfolio
+          envVarKey: OPSBRIDGE_NEON_URL
       - key: REDIS_URL
         fromService:
           name: opsbridge-intake-queue
@@ -273,7 +272,3 @@ services:
           type: web
           name: opsbridge-portfolio
           envVarKey: PORTFOLIO_PASSWORD
-databases:
-  - name: opsbridge-portfolio-db
-    plan: free
-    ipAllowList: []
