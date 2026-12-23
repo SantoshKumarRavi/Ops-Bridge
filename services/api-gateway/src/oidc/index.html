@@ -1,0 +1,8 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keycloak identity | OpsBridge</title>
+<style>body{margin:8vh auto;padding:0 5%;max-width:760px;background:#f3f7fa;color:#152e44;font:17px/1.6 system-ui}button{font:inherit;border:0;border-radius:.5rem;padding:.6em 1em;background:#086865;color:white;cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:white;padding:1em}</style>
+<h1>Keycloak identity</h1><p>Sign in as the synthetic reviewer to exchange an authorization code with PKCE. The gateway verifies the access token's signature, audience, tenant and reviewer role before returning case statuses.</p>
+<button id="login">Sign in through Keycloak</button>
+<p id="status" role="status">Waiting for sign-in.</p><pre id="result"></pre>
+<p><a href="/">Return to intake</a></p><script src="oidc.js"></script></html>

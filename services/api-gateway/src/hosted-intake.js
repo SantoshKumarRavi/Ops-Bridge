@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 import express from 'express';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
+import {createRemoteJWKSet,jwtVerify} from 'jose';
 
 export function installIntake(app) {
   const password = process.env.PORTFOLIO_PASSWORD;
@@ -17,7 +18,7 @@ export function installIntake(app) {
       match => "'sha256-" + crypto.createHash('sha256').update(match[1]).digest('base64') + "'"));
   app.set('trust proxy', 1);
   app.use(helmet({contentSecurityPolicy:{directives:{
-    connectSrc:["'self'", "wss://opsbridge-live.onrender.com", "https://opsbridge-live.onrender.com"],
+    connectSrc:["'self'", "wss://opsbridge-live.onrender.com", "https://opsbridge-live.onrender.com", "https://opsbridge-auth.onrender.com"],
     scriptSrc:["'self'", ...hashes], frameAncestors:["'none'"], objectSrc:["'none'"]
   }}}));
   app.get('/health',async (_req,res)=>{
@@ -28,6 +29,29 @@ export function installIntake(app) {
     } catch { res.status(503).json({status:'starting'}); }
   });
   app.use(rateLimit({windowMs:60000,limit:20,skipSuccessfulRequests:true}));
+  const issuer='https://opsbridge-auth.onrender.com/realms/opsbridge';
+  const jwks=createRemoteJWKSet(new URL(issuer+'/protocol/openid-connect/certs'),{timeoutDuration:20000});
+  app.use('/oidc',express.static('/gateway/src/oidc',{cacheControl:false}));
+  app.get('/api/v1/oidc/cases',async(req,res)=>{
+    res.set('Cache-Control','private, no-store');
+    const header=req.get('authorization')||'';
+    if(!header.startsWith('Bearer '))return res.sendStatus(401);
+    let claims;
+    try{
+      const {payload}=await jwtVerify(header.slice(7),jwks,{issuer,audience:'opsbridge-api',algorithms:['RS256']});
+      claims=payload;
+    }catch{return res.sendStatus(401);}
+    if(claims.azp!=='opsbridge-operations'||claims.tenant_id!=='portfolio'||!claims.realm_access?.roles?.includes('compliance-reviewer'))return res.sendStatus(403);
+    try{
+      const response=await fetch('http://127.0.0.1:8001/api/v1/cases?limit=10',{
+        headers:{'X-Internal-Service-Token':process.env.INTERNAL_SERVICE_TOKEN,'X-Tenant-Id':claims.tenant_id},
+        signal:AbortSignal.timeout(8000)
+      });
+      if(!response.ok)return res.sendStatus(502);
+      const data=await response.json();
+      res.json({tenant:claims.tenant_id,role:'compliance-reviewer',cases:data.items.map(item=>({id:item.id,status:item.status}))});
+    } catch {return res.sendStatus(503);}
+  });
   app.use((req,res,next)=>{
     res.set('Cache-Control','private, no-store');
     const provided = Buffer.from(req.get('authorization') || '');
