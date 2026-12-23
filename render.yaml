@@ -329,6 +329,12 @@ services:
         - infra/keycloak.Dockerfile
         - infra/keycloak/hosted-*
     envVars:
+      - key: KC_DB_URL
+        sync: false
+      - key: KC_DB_USERNAME
+        sync: false
+      - key: KC_DB_PASSWORD
+        sync: false
       - key: PORTFOLIO_PASSWORD
         fromService:
           type: web
