@@ -1,8 +1,8 @@
 # OpsBridge hosted services
 
-[Open the interview demo](https://santoshkumarravi.github.io/Ops-Bridge/) · [Source](https://github.com/SantoshKumarRavi/Ops-Bridge) · [Hosted browser evidence](https://github.com/SantoshKumarRavi/Ops-Bridge/actions/runs/51017466607)
+[Open the interview demo](https://santoshkumarravi.github.io/Ops-Bridge/) · [Source](https://github.com/SantoshKumarRavi/Ops-Bridge) · [Hosted browser evidence](https://github.com/SantoshKumarRavi/Ops-Bridge/actions/runs/51020833312)
 
-Checked 22 December 2026. This is a public, synthetic portfolio deployment with a shared login. Use only fictional records. The free deployment has no availability guarantee or production data protection commitment.
+Checked 23 December 2026. This is a public, synthetic portfolio deployment with a shared login. Use only fictional records. The free deployment has no availability guarantee or production data protection commitment.
 
 ## Walkthrough
 
@@ -18,7 +18,7 @@ Checked 22 December 2026. This is a public, synthetic portfolio deployment with 
 
 Django commits business changes and outbox rows together. Celery Beat triggers the publisher every ten seconds while the host is awake. It waits for Kafka delivery before marking each row published. A crash in between can cause redelivery. The consumer commits its PostgreSQL transaction before the Kafka offset and deduplicates by event ID. The read endpoint matches tenant, case, type and event ID. Live WebSocket notifications use a separate best-effort Valkey channel.
 
-The [hosted check](https://github.com/SantoshKumarRavi/Ops-Bridge/actions/runs/51016988764) matched five case events and a separate webhook. The [combined run](https://github.com/SantoshKumarRavi/Ops-Bridge/actions/runs/51017466607) also exercised workflow replay, research, Saga recovery, CQRS rebuild and broker delivery. Repeating these manual GitHub Actions checks requires temporarily setting the repository secret named in the [workflow](../.github/workflows/verify-hosted.yml).
+The [hosted check](https://github.com/SantoshKumarRavi/Ops-Bridge/actions/runs/51016988764) matched five case events and a separate webhook. The [combined run](https://github.com/SantoshKumarRavi/Ops-Bridge/actions/runs/51020833312) also exercised workflow replay, research, Saga recovery, CQRS rebuild and broker delivery. Repeating these manual GitHub Actions checks requires temporarily setting the repository secret named in the [workflow](../.github/workflows/verify-hosted.yml).
 
 ## Hosted service map
 
@@ -35,8 +35,12 @@ The [hosted check](https://github.com/SantoshKumarRavi/Ops-Bridge/actions/runs/5
 | [Render live service](https://opsbridge-live.onrender.com/health) | FastAPI, ticketed WebSockets, Redis Pub/Sub and [read-only Strawberry GraphQL](https://opsbridge-live.onrender.com/graphql) | Health includes a Redis ping. Live notifications are best effort. |
 | [Render Hono gateway](https://opsbridge-webhooks.onrender.com/health) | Node.js, KafkaJS, authenticated synthetic connector | Unsigned delivery returned 401. Use the case events screen to send the fixed fixture. |
 | Aiven Kafka Free | Versioned domain topics, external integrations and consumer dead letters | Private credentials, SASL over TLS. The hosted case publisher uses v1. The consumer also subscribes to v2. |
-| [Render research](https://opsbridge-research.onrender.com/research.html) | React, Express and MongoDB 7 | Interview, eligibility and simulated credit [verified](https://github.com/SantoshKumarRavi/Ops-Bridge/actions/runs/51014219038). MongoDB is internal and temporary. |
+| [Render research](https://opsbridge-research.onrender.com/research.html) | React, Express and MongoDB 7 | Interview, eligibility and simulated credit [verified](https://github.com/SantoshKumarRavi/Ops-Bridge/actions/runs/51014219038). MongoDB Atlas Free in Oregon, with a database-scoped application user. [Managed storage and interview verified](https://github.com/SantoshKumarRavi/Ops-Bridge/actions/runs/51318835984). |
 | [Render labs](https://opsbridge-labs.onrender.com/) | FastAPI, Saga, CQRS, SQLite, integration adapters for RabbitMQ, Redis and NATS | Fixed synthetic examples. The brokers listen on loopback. SQLite files are scoped to one exercise. |
+| [Render agent frameworks](https://opsbridge-agents.onrender.com/) | AutoGen, Semantic Kernel and read-only MCP stdio | [Verified](https://github.com/SantoshKumarRavi/Ops-Bridge/actions/runs/51020833312). Fixed synthetic model responses. |
+| [Render monitoring](https://opsbridge-monitor.onrender.com/) | Grafana, Prometheus, OpenTelemetry Collector, Alertmanager and Mailpit | [Verified](https://github.com/SantoshKumarRavi/Ops-Bridge/actions/runs/51266027041). Real Go telemetry scrape and internal test alert. |
+| [Render Spring Cloud Config](https://opsbridge-discovery-config.onrender.com/health) | Config Server, provider A | [Verified](https://github.com/SantoshKumarRavi/Ops-Bridge/actions/runs/51267425932). Centrally configured provider value. |
+| [Render Spring Cloud discovery](https://opsbridge-discovery-runtime.onrender.com/) | Eureka, provider B and LoadBalancer caller | Two distinct hosted provider registrations and successful calls to both. |
 | [Neon Free PostgreSQL 18](https://neon.com/pricing) | Cases, document samples, audit events, outbox, workflow graphs, runs and checkpoints | The authenticated database uses TLS with certificate verification. Migration checked 28 tables, 260 rows and sequence values. |
 | Render Key Value, Valkey 8 | Celery broker, Express rate limiting, ticket use and event fanout | Private. Volatile on Free. No public endpoint. |
 | [GitHub Pages](https://santoshkumarravi.github.io/Ops-Bridge/) | Hub, [Next.js careers](https://santoshkumarravi.github.io/Ops-Bridge/careers/) and [React patterns](https://santoshkumarravi.github.io/Ops-Bridge/patterns/) | Checked role navigation and completed and undid a mock review. |
@@ -45,7 +49,7 @@ The [hosted check](https://github.com/SantoshKumarRavi/Ops-Bridge/actions/runs/5
 
 [Render Free](https://render.com/docs/free) shares 750 monthly service hours across the workspace. Sleeping services may take a minute to wake. The original Render database expires around January 7, 2027. Both hosts now use Neon. The old database is a pre-cutover snapshot only. No paid upgrade or automatic renewal is authorized. There is no demonstrated backup, disaster recovery, multi-zone failover, or production capacity guarantee.
 
-The intake worker uses Valkey. RabbitMQ runs separately in the integration lab. The [React overview](https://opsbridge-portfolio.onrender.com/?view=operations) requests a limited set of fields from intake and refreshes on demand. Keycloak, the monitoring stack, other database adapters, the standalone agent frameworks and the additional platform labs below are outside this verified coverage. External messaging, recruiting actions, payments and real provider calls remain disabled.
+The intake worker uses Valkey. RabbitMQ runs separately in the integration lab. The [React overview](https://opsbridge-portfolio.onrender.com/?view=operations) requests a limited set of fields from intake and refreshes on demand. The Keycloak deployment is undergoing hosted readiness and PKCE verification. Additional database adapters and MuleSoft runtime remain outside verified hosted coverage. External messaging, recruiting actions, payments and real provider calls remain disabled.
 
 ## Full Compose reference
 
@@ -99,7 +103,7 @@ These Compose services were stopped or absent at the check. The running workflow
 | [Research Studio](research-studio.md) | React, Express and MongoDB | [Hosted](https://opsbridge-research.onrender.com/research.html) |
 | Field app | Expo and React Native | Local mobile build, no verified store link |
 | Analytics app | Flutter | Local mobile build, no verified store link |
-| MCP server | Python stdio | Local process |
+| MCP server | Python stdio | [Hosted agent exercise](https://opsbridge-agents.onrender.com/) |
 | Saga lab | Python and SQLite | [Hosted recovery exercise](https://opsbridge-labs.onrender.com/) |
 | CQRS lab | Python command and query stores | [Hosted projection exercise](https://opsbridge-labs.onrender.com/) |
 | MuleSoft process API | Mule Runtime | Packaging recorded, runtime unverified |
