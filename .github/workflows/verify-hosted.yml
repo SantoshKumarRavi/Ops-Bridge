@@ -5,7 +5,7 @@ on:
       scope:
         type: choice
         description: Hosted checks to run
-        options: [all, intake, workflows, research, labs, agents]
+        options: [all, intake, workflows, research, labs, agents, monitor]
         default: all
 permissions:
   contents: read
@@ -27,7 +27,7 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
       - name: Check public health and authentication boundary
-        if: inputs.scope != 'research' && inputs.scope != 'labs' && inputs.scope != 'agents'
+        if: inputs.scope != 'research' && inputs.scope != 'labs' && inputs.scope != 'agents' && inputs.scope != 'monitor'
         run: |
           curl -fsS --retry 4 --retry-all-errors --max-time 90 https://opsbridge-portfolio.onrender.com/health
           test "$(curl -sS -o /dev/null -w '%{http_code}' https://opsbridge-portfolio.onrender.com/api/v1/workflows)" = 401
@@ -79,3 +79,11 @@ jobs:
           curl -fsS --retry 4 --retry-all-errors --max-time 90 https://opsbridge-agents.onrender.com/health
           test "$(curl -sS -o /dev/null -w '%{http_code}' https://opsbridge-agents.onrender.com/)" = 401
           node scripts/verify_hosted_agents.mjs
+
+      - name: Verify hosted Grafana, Prometheus, Collector and local alert email
+        if: always() && !cancelled() && (inputs.scope == 'all' || inputs.scope == 'monitor')
+        env:
+          PORTFOLIO_PASSWORD: ${{ secrets.OPSBRIDGE_SMOKE_PASSWORD }}
+        run: |
+          curl -fsS --retry 4 --retry-all-errors --max-time 90 https://opsbridge-monitor.onrender.com/health
+          node scripts/verify_hosted_monitor.mjs
