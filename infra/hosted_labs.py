@@ -218,7 +218,7 @@ def mysql_roundtrip():
             "--datadir=" + str(data), "--lc-messages-dir=/opt/mysql/share",
             "--plugin-dir=/opt/mysql/plugin", "--performance-schema=OFF",
             "--innodb-buffer-pool-size=32M", "--innodb-redo-log-capacity=8388608",
-            "--max-connections=10", "--table-open-cache=64", "--mysqlx=OFF",
+            "--max-connections=10", "--table-open-cache=64", "--mysqlx=OFF", "--skip-name-resolve",
             "--innodb-flush-method=fsync", "--skip-log-bin",
         ]
         # The data directory and bootstrap credentials belong only to this exercise.

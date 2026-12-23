@@ -5,8 +5,10 @@ FROM amazon/dynamodb-local:latest AS dynamodb
 FROM mysql:8.4 AS mysql
 RUN mkdir -p /mysql-runtime/bin /mysql-runtime/lib /mysql-runtime/share /mysql-runtime/plugin && \
     cp "$(command -v mysqld)" /mysql-runtime/bin/ && \
-    cp -a /usr/share/mysql/. /mysql-runtime/share/ && \
-    cp -a /usr/lib64/mysql/plugin/. /mysql-runtime/plugin/ && \
+    messages="$(find /usr -type f -path '*/english/errmsg.sys' -print -quit)" && \
+    if [ -n "$messages" ]; then cp -a "$(dirname "$(dirname "$messages")")/." /mysql-runtime/share/; fi && \
+    plugins="$(find /usr -type d -path '*/mysql/plugin' -print -quit)" && \
+    if [ -n "$plugins" ]; then cp -a "$plugins/." /mysql-runtime/plugin/; fi && \
     ldd "$(command -v mysqld)" | awk '/=> \// {print $3}' | grep -vE '/(libc\.so|libm\.so|libpthread\.so|libdl\.so|librt\.so|ld-linux)' | xargs -I{} cp -L {} /mysql-runtime/lib/
 FROM rabbitmq:4
 USER root
