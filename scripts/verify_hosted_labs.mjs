@@ -46,4 +46,25 @@ try {
   assert.equal(graph.evidence,graph.id+':evidence');
   assert.equal(graph.mode,'managed-aura');
   console.log('Managed Neo4j graph and evidence relationship round trip passed.');
+  const mem=await exercise('memgraph');
+  assert.equal(mem.memgraph,mem.id);
+  assert.equal(mem.relationship,'HAS_EVIDENCE');
+  assert.equal(mem.evidence,mem.id+':evidence');
+  console.log('Memgraph Bolt relationship round trip passed.');
+  const run=await api.post(origin+'/search',{headers:{Origin:origin,Accept:'application/json'},timeout:30000});
+  assert.equal(run.status(),200);
+  const {jobId}=await run.json();
+  let job;
+  for(let attempt=0;attempt<45;attempt++){
+    const response=await api.get(origin+'/search/'+jobId,{headers:{Accept:'application/json'},timeout:10000});
+    assert.equal(response.status(),200);
+    job=await response.json();
+    if(job.status!=='running')break;
+    await new Promise(resolve=>setTimeout(resolve,3000));
+  }
+  assert.equal(job.status,'complete',job.detail||'search timed out');
+  assert.equal(job.result.elasticsearch,job.result.id);
+  assert.equal(job.result.hits,1);
+  assert.equal(job.result.version,'8.17.2');
+  console.log('Hosted Elasticsearch index and full-text search passed.');
 } finally {await api.dispose();}

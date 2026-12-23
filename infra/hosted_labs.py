@@ -9,6 +9,8 @@ import subprocess
 import shutil
 import time
 import uuid
+import re
+from elasticsearch import Elasticsearch
 from contextlib import closing
 from pathlib import Path
 
@@ -83,7 +85,11 @@ def index():
     <form action="/mysql" method="post"><button>Run MySQL upsert and readback</button>
     <p>Start the actual MySQL 8.4 engine for one synthetic record, update it, confirm the result, then stop it.</p></form>
     <form action="/graph" method="post"><button>Run Neo4j graph round trip</button>
-    <p>Create a synthetic case and evidence relationship in the managed graph, query its path, then remove the fixture.</p></form></html>"""
+    <p>Create a synthetic case and evidence relationship in the managed graph, query its path, then remove the fixture.</p></form>
+    <form action="/memgraph" method="post"><button>Run Memgraph relationship query</button>
+    <p>Start a temporary Memgraph engine and confirm a directed evidence relationship over Bolt.</p></form>
+    <form action="/search" method="post"><button>Run Elasticsearch index and search</button>
+    <p>Start the search engine and verify a full-text search against a synthetic document.</p></form></html>"""
 
 
 @app.post("/saga", dependencies=[Depends(authorize)])
@@ -350,3 +356,161 @@ async def graph():
         raise HTTPException(429)
     async with lock:
         return await asyncio.to_thread(graph_roundtrip)
+
+
+def stop_engine(process):
+    if process.poll() is None:
+        process.terminate()
+        try:
+            process.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
+
+
+def memgraph_roundtrip():
+    key = str(uuid.uuid4())
+    record = adapters.Record(key=key, data={"id": key, "kind": "synthetic-memgraph"})
+    uri = "bolt://127.0.0.1:7688"
+    with tempfile.TemporaryDirectory(prefix="memgraph-") as folder:
+        modules = Path(folder) / "modules"
+        modules.mkdir()
+        process = subprocess.Popen([
+            "/opt/memgraph/bin/memgraph", "--data-directory=" + folder,
+            "--bolt-address=127.0.0.1", "--bolt-port=7688", "--bolt-num-workers=2",
+            "--memory-limit=128", "--storage-mode=IN_MEMORY_TRANSACTIONAL",
+            "--storage-snapshot-interval-sec=0", "--storage-snapshot-on-exit=false",
+            "--storage-wal-enabled=false", "--telemetry-enabled=false",
+            "--allow-load-csv=false", "--query-modules-directory=" + str(modules),
+            "--log-file=", "--also-log-to-stderr=true",
+        ], cwd=folder, env={**os.environ, "LD_LIBRARY_PATH": "/opt/memgraph/lib"})
+        try:
+            with GraphDatabase.driver(uri, auth=None, connection_timeout=3, connection_acquisition_timeout=3,
+                                      max_transaction_retry_time=0) as driver:
+                deadline = time.monotonic() + 50
+                while True:
+                    try:
+                        driver.verify_connectivity()
+                        break
+                    except Exception:
+                        if process.poll() is not None or time.monotonic() >= deadline:
+                            raise HTTPException(503, "Memgraph did not start")
+                        time.sleep(1)
+                adapters.graph_upsert("memgraph", record, "portfolio")
+                with driver.session() as session:
+                    row = session.run(
+                        "MATCH (r:OpsRecord {tenantId:$tenant,key:$key}) "
+                        "CREATE (r)-[rel:HAS_EVIDENCE]->(e:OpsEvidence {key:$evidence}) "
+                        "RETURN r.payload AS payload, type(rel) AS relationship, e.key AS evidence",
+                        tenant="portfolio", key=key, evidence=key+":evidence",
+                    ).single(strict=True)
+                    if json.loads(row["payload"]) != record.data:
+                        raise HTTPException(503, "Memgraph readback mismatch")
+                    return {"id": key, "memgraph": json.loads(row["payload"])["id"],
+                            "relationship": row["relationship"], "evidence": row["evidence"]}
+        finally:
+            stop_engine(process)
+
+
+@app.post("/memgraph", dependencies=[Depends(authorize)])
+async def memgraph():
+    if lock.locked():
+        raise HTTPException(429)
+    async with lock:
+        return await asyncio.to_thread(memgraph_roundtrip)
+
+
+def search_roundtrip():
+    key = str(uuid.uuid4())
+    record = adapters.Record(key=key, data={"id": key, "text": "Synthetic work eligibility evidence"})
+    with tempfile.TemporaryDirectory(prefix="search-") as folder:
+        conf = Path(folder) / "config"
+        shutil.copytree("/opt/elasticsearch/config", conf)
+        (conf / "elasticsearch.yml").write_text(
+            "cluster.name: opsbridge-synthetic\n"
+            "node.name: demo-search\n"
+            "network.host: 127.0.0.1\n"
+            "http.port: 9200\n"
+            "discovery.type: single-node\n"
+            "xpack.security.enabled: false\n"
+            "xpack.ml.enabled: false\n"
+            "ingest.geoip.downloader.enabled: false\n"
+            "node.store.allow_mmap: false\n"
+            "path.data: " + folder + "/data\n"
+            "path.logs: " + folder + "/logs\n"
+        )
+        (Path(folder) / "logs").mkdir()
+        process = subprocess.Popen([
+            "/opt/elasticsearch/bin/elasticsearch",
+        ], cwd=folder, env={**os.environ, "ES_PATH_CONF": str(conf),
+                           "ES_JAVA_OPTS": "-Xms128m -Xmx128m -XX:ActiveProcessorCount=1 -XX:MaxDirectMemorySize=32m"})
+        try:
+            with Elasticsearch("http://127.0.0.1:9200", request_timeout=5, max_retries=0) as search:
+                deadline = time.monotonic() + 100
+                while True:
+                    try:
+                        info = search.info()
+                        break
+                    except Exception:
+                        if process.poll() is not None or time.monotonic() >= deadline:
+                            raise HTTPException(503, "Elasticsearch did not start")
+                        time.sleep(2)
+                adapters.elastic_upsert(record, "portfolio")
+                search.indices.refresh(index="opsbridge-records")
+                result = search.search(index="opsbridge-records", query={
+                    "bool": {"filter": [{"term": {"tenantId.keyword": "portfolio"}}],
+                             "must": [{"match": {"data.text": "eligibility evidence"}}]}
+                })
+                hits = result["hits"]["hits"]
+                if len(hits) != 1 or hits[0]["_source"]["data"]["id"] != key:
+                    raise HTTPException(503, "Elasticsearch search readback mismatch")
+                return {"id": key, "elasticsearch": hits[0]["_source"]["data"]["id"],
+                        "version": info["version"]["number"], "hits": len(hits)}
+        finally:
+            stop_engine(process)
+
+
+# Search JVM startup can take longer than the public HTTP request deadline.
+search_jobs = {}
+
+
+@app.post("/search", dependencies=[Depends(authorize)])
+async def start_search(request: Request):
+    if lock.locked():
+        raise HTTPException(429)
+    job_id = str(uuid.uuid4())
+    search_jobs.clear()
+    search_jobs[job_id] = {"status": "running"}
+    await lock.acquire()
+
+    async def run():
+        try:
+            result = await asyncio.to_thread(search_roundtrip)
+            search_jobs[job_id] = {"status": "complete", "result": result}
+        except HTTPException as error:
+            search_jobs[job_id] = {"status": "failed", "detail": error.detail}
+        except Exception as error:
+            print("Elasticsearch exercise failed:", type(error).__name__, flush=True)
+            search_jobs[job_id] = {"status": "failed", "detail": "Elasticsearch exercise unavailable"}
+        finally:
+            lock.release()
+
+    asyncio.create_task(run())
+    if "application/json" in request.headers.get("Accept", ""):
+        return {"jobId": job_id, "status": "running"}
+    return HTMLResponse(
+        '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="3;url=/search/' +
+        job_id + '"><title>Search exercise</title><p>Starting Elasticsearch. The result will open when ready.</p>'
+        '<a href="/search/' + job_id + '">Check now</a>', status_code=202,
+    )
+
+
+@app.get("/search/{job_id}", dependencies=[Depends(authorize)])
+def search_status(job_id: str, request: Request):
+    if not re.fullmatch(r"[0-9a-f-]{36}", job_id) or job_id not in search_jobs:
+        raise HTTPException(404, "Exercise not found")
+    result = search_jobs[job_id]
+    if result["status"] == "running" and "application/json" not in request.headers.get("Accept", ""):
+        return HTMLResponse('<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="3">'
+                            '<title>Search exercise</title><p>Elasticsearch is starting. This page refreshes automatically.</p>')
+    return result
