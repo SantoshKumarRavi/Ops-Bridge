@@ -6,6 +6,7 @@ import secrets
 import socket
 import tempfile
 import subprocess
+import shutil
 import time
 import uuid
 from contextlib import closing
@@ -217,21 +218,15 @@ def mysql_roundtrip():
             "/opt/mysql/bin/mysqld", "--no-defaults", "--basedir=/opt/mysql",
             "--datadir=" + str(data), "--lc-messages-dir=/opt/mysql/share",
             "--plugin-dir=/opt/mysql/plugin", "--performance-schema=OFF",
-            "--innodb-buffer-pool-size=32M", "--innodb-redo-log-capacity=8388608",
+            "--innodb-buffer-pool-size=32M", "--innodb-redo-log-capacity=64M",
             "--max-connections=10", "--table-open-cache=64", "--mysqlx=OFF", "--skip-name-resolve",
             "--innodb-flush-method=fsync", "--skip-log-bin",
         ]
-        # The data directory and bootstrap credentials belong only to this exercise.
-        initialized = subprocess.run(
-            [*base, "--initialize-insecure"], env=env, cwd=folder,
-            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=75,
-        )
-        if initialized.returncode:
-            # The initializer failure happens before any credential is passed to the engine.
-            print(initialized.stderr.decode(errors="replace")[-1400:], flush=True)
-            raise HTTPException(503, "MySQL initialization failed")
+        # Copy a fresh, empty, build-initialized database for each exercise.
+        shutil.copytree("/opt/mysql-template", data)
+        errlog = Path(folder) / "mysql.err"
         process = subprocess.Popen([
-            *base, "--bind-address=127.0.0.1", "--port=3306",
+            *base, "--log-error=" + str(errlog), "--bind-address=127.0.0.1", "--port=3306",
             "--socket=" + str(Path(folder) / "mysql.sock"),
             "--pid-file=" + str(Path(folder) / "mysql.pid"),
             "--init-file=" + str(init),
@@ -249,7 +244,9 @@ def mysql_roundtrip():
                     break
                 except pymysql.MySQLError:
                     if process.poll() is not None or time.monotonic() >= deadline:
-                        raise HTTPException(503, "MySQL did not start")
+                        codes = sorted(set(__import__("re").findall(r"\[MY-[0-9]+\]", errlog.read_text(errors="replace") if errlog.exists() else "")))
+                        print("MySQL startup stopped; diagnostics:", codes, "exit", process.poll(), flush=True)
+                        raise HTTPException(503, "MySQL did not start: " + ",".join(codes))
                     time.sleep(1)
             os.environ["MYSQL_URL"] = "mysql+pymysql://opsbridge:" + secret + "@127.0.0.1:3306/opsbridge"
             adapters.mysql_upsert(record, "portfolio")

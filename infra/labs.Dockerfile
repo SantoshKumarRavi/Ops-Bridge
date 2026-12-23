@@ -23,5 +23,7 @@ RUN printf '%s\n' 'listeners.tcp.1 = 127.0.0.1:5672' 'distribution.listener.inte
 WORKDIR /lab
 COPY services/cqrs-lab/cqrs.py services/saga-lab/saga.py infra/hosted_labs.py infra/labs-start.sh ./
 COPY services/integration-lab/app.py adapters.py
+RUN install -d -o rabbitmq -g rabbitmq /opt/mysql-template
 USER rabbitmq
+RUN LD_LIBRARY_PATH=/opt/mysql/lib /opt/mysql/bin/mysqld --no-defaults --basedir=/opt/mysql --datadir=/opt/mysql-template --lc-messages-dir=/opt/mysql/share --plugin-dir=/opt/mysql/plugin --initialize-insecure --performance-schema=OFF --innodb-buffer-pool-size=32M --innodb-redo-log-capacity=64M --mysqlx=OFF --skip-log-bin
 ENTRYPOINT ["bash","labs-start.sh"]

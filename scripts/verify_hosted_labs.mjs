@@ -4,6 +4,10 @@ const origin = 'https://opsbridge-labs.onrender.com';
 const api = await request.newContext({httpCredentials:{username:'demo',password:process.env.PORTFOLIO_PASSWORD,origin}});
 async function exercise(path){
   const reply=await api.post(origin+'/'+path,{headers:{Origin:origin},timeout:160000});
+  if(reply.status()!==200) {
+    const payload=await reply.json().catch(()=>({}));
+    console.log(path+' failure detail',String(payload.detail||'unavailable').slice(0,180));
+  }
   assert.equal(reply.status(),200,path+' returned '+reply.status());
   return reply.json();
 }
