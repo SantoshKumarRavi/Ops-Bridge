@@ -41,6 +41,7 @@ The [hosted check](https://github.com/SantoshKumarRavi/Ops-Bridge/actions/runs/5
 | [Render monitoring](https://opsbridge-monitor.onrender.com/) | Grafana, Prometheus, OpenTelemetry Collector, Alertmanager and Mailpit | [Verified](https://github.com/SantoshKumarRavi/Ops-Bridge/actions/runs/51266027041). Real Go telemetry scrape and internal test alert. |
 | [Render Spring Cloud Config](https://opsbridge-discovery-config.onrender.com/health) | Config Server, provider A | [Verified](https://github.com/SantoshKumarRavi/Ops-Bridge/actions/runs/51267425932). Centrally configured provider value. |
 | [Render Spring Cloud discovery](https://opsbridge-discovery-runtime.onrender.com/) | Eureka, provider B and LoadBalancer caller | Two distinct hosted provider registrations and successful calls to both. |
+| [Render Keycloak](https://opsbridge-intake.onrender.com/oidc/) | Keycloak OIDC with PKCE, tenant and reviewer role, dedicated Neon PostgreSQL | [Hosted login and case query passed](https://github.com/SantoshKumarRavi/Ops-Bridge/actions/runs/51320304928). |
 | [Neon Free PostgreSQL 18](https://neon.com/pricing) | Cases, document samples, audit events, outbox, workflow graphs, runs and checkpoints | The authenticated database uses TLS with certificate verification. Migration checked 28 tables, 260 rows and sequence values. |
 | Render Key Value, Valkey 8 | Celery broker, Express rate limiting, ticket use and event fanout | Private. Volatile on Free. No public endpoint. |
 | [GitHub Pages](https://santoshkumarravi.github.io/Ops-Bridge/) | Hub, [Next.js careers](https://santoshkumarravi.github.io/Ops-Bridge/careers/) and [React patterns](https://santoshkumarravi.github.io/Ops-Bridge/patterns/) | Checked role navigation and completed and undid a mock review. |
@@ -49,7 +50,7 @@ The [hosted check](https://github.com/SantoshKumarRavi/Ops-Bridge/actions/runs/5
 
 [Render Free](https://render.com/docs/free) shares 750 monthly service hours across the workspace. Sleeping services may take a minute to wake. The original Render database expires around January 7, 2027. Both hosts now use Neon. The old database is a pre-cutover snapshot only. No paid upgrade or automatic renewal is authorized. There is no demonstrated backup, disaster recovery, multi-zone failover, or production capacity guarantee.
 
-The intake worker uses Valkey. RabbitMQ runs separately in the integration lab. The [React overview](https://opsbridge-portfolio.onrender.com/?view=operations) requests a limited set of fields from intake and refreshes on demand. The Keycloak deployment is undergoing hosted readiness and PKCE verification. Additional database adapters and MuleSoft runtime remain outside verified hosted coverage. External messaging, recruiting actions, payments and real provider calls remain disabled.
+The intake worker uses Valkey. RabbitMQ runs separately in the integration lab. The [React overview](https://opsbridge-portfolio.onrender.com/?view=operations) requests a limited set of fields from intake and refreshes on demand. Keycloak supports the separately hosted OIDC reviewer exercise. Additional database adapters and MuleSoft runtime remain outside verified hosted coverage. External messaging, recruiting actions, payments and real provider calls remain disabled.
 
 ## Full Compose reference
 
