@@ -330,3 +330,40 @@ services:
           type: web
           name: opsbridge-portfolio
           envVarKey: PORTFOLIO_PASSWORD
+  - type: web
+    name: opsbridge-discovery-config
+    runtime: docker
+    plan: free
+    region: oregon
+    branch: codex/opsbridge-free-demo
+    dockerContext: ./services/spring-cloud-discovery-lab
+    dockerfilePath: ./services/spring-cloud-discovery-lab/hosted.Dockerfile
+    healthCheckPath: /health
+    buildFilter:
+      paths:
+        - services/spring-cloud-discovery-lab/**
+    envVars:
+      - key: DISCOVERY_PART
+        value: config
+      - key: DISCOVERY_SECRET
+        generateValue: true
+  - type: web
+    name: opsbridge-discovery-runtime
+    runtime: docker
+    plan: free
+    region: oregon
+    branch: codex/opsbridge-free-demo
+    dockerContext: ./services/spring-cloud-discovery-lab
+    dockerfilePath: ./services/spring-cloud-discovery-lab/hosted.Dockerfile
+    healthCheckPath: /health
+    buildFilter:
+      paths:
+        - services/spring-cloud-discovery-lab/**
+    envVars:
+      - key: DISCOVERY_PART
+        value: runtime
+      - key: DISCOVERY_SECRET
+        fromService:
+          type: web
+          name: opsbridge-discovery-config
+          envVarKey: DISCOVERY_SECRET

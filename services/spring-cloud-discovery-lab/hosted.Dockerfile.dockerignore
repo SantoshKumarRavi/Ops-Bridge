@@ -1,0 +1,15 @@
+**
+!pom.xml
+!config-server/
+!config-server/pom.xml
+!config-server/src/**
+!registry/
+!registry/pom.xml
+!registry/src/**
+!provider/
+!provider/pom.xml
+!provider/src/**
+!caller/
+!caller/pom.xml
+!caller/src/**
+!hosted.mjs
