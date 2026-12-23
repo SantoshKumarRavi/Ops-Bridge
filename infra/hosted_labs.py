@@ -5,11 +5,16 @@ import os
 import secrets
 import socket
 import tempfile
+import subprocess
+import time
 import uuid
 from contextlib import closing
 from pathlib import Path
 
+import boto3
 import nats
+from botocore.config import Config
+from pymongo import MongoClient
 import pika
 import redis
 from fastapi import Depends, FastAPI, HTTPException, Request
@@ -58,7 +63,9 @@ def index():
     <form action="/cqrs" method="post"><button>Run CQRS projection</button>
     <p>Compare the stale read with the updated read and a full rebuild.</p></form>
     <form action="/messaging" method="post"><button>Run broker round trip</button>
-    <p>Match one synthetic ID across Redis, RabbitMQ and NATS.</p></form></html>"""
+    <p>Match one synthetic ID across Redis, RabbitMQ and NATS.</p></form>
+    <form action="/documents" method="post"><button>Run document database round trip</button>
+    <p>Verify the same synthetic record in managed MongoDB and DynamoDB Local running on the hosted lab.</p></form></html>"""
 
 
 @app.post("/saga", dependencies=[Depends(authorize)])
@@ -121,3 +128,67 @@ async def messaging():
         if not key == cache == queue == subject:
             raise HTTPException(503, "Round trip mismatch")
         return {"id": key, "redis": cache, "rabbitmq": queue, "nats": subject}
+
+
+def document_roundtrip():
+    # Only the fixed fixture is written. The managed collection is isolated from studies.
+    if not os.environ.get("MONGODB_URL"):
+        raise HTTPException(503, "Managed MongoDB connection missing")
+    key = str(uuid.uuid4())
+    record = adapters.Record(key=key, data={"id": key, "kind": "synthetic-documents"})
+    identifier = "portfolio:" + key
+    with MongoClient(os.environ["MONGODB_URL"], serverSelectionTimeoutMS=8000) as mongo:
+        collection = mongo[os.environ["MONGODB_DATABASE"]][os.environ["MONGODB_COLLECTION"]]
+        try:
+            adapters.mongo_upsert(record, "portfolio")
+            saved = collection.find_one({"_id": identifier})
+            if saved is None or saved["data"] != record.data:
+                raise HTTPException(503, "Managed MongoDB record mismatch")
+        finally:
+            collection.delete_one({"_id": identifier})
+
+    # Only start the JVM during the exercise to keep the free instance within its memory quota.
+    endpoint = os.environ["DYNAMODB_ENDPOINT"]
+    process = subprocess.Popen([
+        "java", "-Xms24m", "-Xmx96m", "-XX:+UseSerialGC",
+        "-XX:ActiveProcessorCount=1", "-Djava.library.path=/opt/dynamodb/DynamoDBLocal_lib",
+        "-jar", "/opt/dynamodb/DynamoDBLocal.jar", "-inMemory", "-sharedDb", "-port", "8000",
+    ], cwd="/tmp")
+    try:
+        client = boto3.client(
+            "dynamodb", endpoint_url=endpoint, region_name=os.environ["AWS_REGION"],
+            aws_access_key_id="local", aws_secret_access_key="local",
+            config=Config(connect_timeout=2, read_timeout=3, retries={"max_attempts": 0}),
+        )
+        deadline = time.monotonic() + 65
+        while True:
+            try:
+                client.list_tables()
+                break
+            except Exception:
+                if process.poll() is not None or time.monotonic() >= deadline:
+                    raise HTTPException(503, "DynamoDB Local did not start")
+                time.sleep(1)
+        adapters.dynamodb_upsert(record, "portfolio")
+        item = client.get_item(
+            TableName=os.getenv("DYNAMODB_TABLE", "opsbridge-records"),
+            Key={"pk": {"S": identifier}}, ConsistentRead=True,
+        ).get("Item")
+        if not item or json.loads(item["data"]["S"]) != record.data:
+            raise HTTPException(503, "DynamoDB record mismatch")
+        return {"id": key, "mongodb": saved["data"]["id"], "dynamodb": json.loads(item["data"]["S"])["id"], "dynamodbMode": "hosted-emulator"}
+    finally:
+        process.terminate()
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
+
+
+@app.post("/documents", dependencies=[Depends(authorize)])
+async def documents():
+    if lock.locked():
+        raise HTTPException(429)
+    async with lock:
+        return await asyncio.to_thread(document_roundtrip)

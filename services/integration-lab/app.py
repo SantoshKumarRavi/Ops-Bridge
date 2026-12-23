@@ -19,7 +19,10 @@ def mongo_upsert(record:Record,x_tenant_id:str|None=Header(default=None)):
  tenant=tenant_or_fail(x_tenant_id)
  try:
   from pymongo import MongoClient
-  client=MongoClient(os.getenv('MONGODB_URL','mongodb://localhost:27017/opsbridge'),serverSelectionTimeoutMS=2500);client.opsbridge.records.update_one({'_id':f'{tenant}:{record.key}'},{'$set':base_record(tenant,record)},upsert=True);return {'adapter':'mongodb','key':record.key,'stored':True}
+  with MongoClient(os.getenv('MONGODB_URL','mongodb://localhost:27017/opsbridge'),serverSelectionTimeoutMS=8000) as client:
+   records=client[os.getenv('MONGODB_DATABASE','opsbridge')][os.getenv('MONGODB_COLLECTION','records')]
+   records.update_one({'_id':f'{tenant}:{record.key}'},{'$set':base_record(tenant,record)},upsert=True)
+  return {'adapter':'mongodb','key':record.key,'stored':True}
  except Exception as exc:raise HTTPException(503,'MongoDB adapter unavailable or write failed.') from exc
 
 @app.post('/v1/adapters/mysql/upsert')

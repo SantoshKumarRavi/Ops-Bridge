@@ -271,6 +271,11 @@ services:
         - services/cqrs-lab/**
         - services/saga-lab/**
     envVars:
+      - key: MONGODB_URL
+        fromService:
+          type: web
+          name: opsbridge-research
+          envVarKey: RESEARCH_MONGODB_URI
       - key: PORTFOLIO_PASSWORD
         fromService:
           type: web
