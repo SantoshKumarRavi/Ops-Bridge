@@ -40,4 +40,10 @@ try {
   assert.match(mysql.engineVersion,/^8\.4\./);
   assert.deepEqual(mysql.mysql,{id:mysql.id,version:2});
   console.log('MySQL 8.4 update and single-row readback passed.');
+  const graph=await exercise('graph');
+  assert.equal(graph.neo4j,graph.id);
+  assert.equal(graph.relationship,'HAS_EVIDENCE');
+  assert.equal(graph.evidence,graph.id+':evidence');
+  assert.equal(graph.mode,'managed-aura');
+  console.log('Managed Neo4j graph and evidence relationship round trip passed.');
 } finally {await api.dispose();}

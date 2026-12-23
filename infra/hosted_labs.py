@@ -16,6 +16,7 @@ import boto3
 import nats
 from botocore.config import Config
 from pymongo import MongoClient
+from neo4j import GraphDatabase
 import pika
 import pymysql
 import redis
@@ -32,6 +33,17 @@ password = os.environ["PORTFOLIO_PASSWORD"].encode()
 if len(password) < 16:
     raise RuntimeError("Demo password required")
 lock = asyncio.Lock()
+
+# Render mounts only this service's secret file. Do not log its values.
+graph_config_path = Path("/etc/secrets/opsbridge-neo4j.env")
+if graph_config_path.is_file():
+    for line in graph_config_path.read_text(encoding="utf-8-sig").splitlines():
+        name, separator, value = line.partition("=")
+        if separator and name.strip() in {"NEO4J_URI", "NEO4J_USERNAME", "NEO4J_PASSWORD", "NEO4J_DATABASE"}:
+            os.environ[name.strip()] = value.strip().strip('"').strip("'")
+    if "NEO4J_USERNAME" in os.environ:
+        os.environ["NEO4J_USER"] = os.environ["NEO4J_USERNAME"]
+
 
 
 def authorize(request: Request, credentials: HTTPBasicCredentials = Depends(HTTPBasic())):
@@ -69,7 +81,9 @@ def index():
     <form action="/documents" method="post"><button>Run document database round trip</button>
     <p>Verify the same synthetic record in managed MongoDB and DynamoDB Local running on the hosted lab.</p></form>
     <form action="/mysql" method="post"><button>Run MySQL upsert and readback</button>
-    <p>Start the actual MySQL 8.4 engine for one synthetic record, update it, confirm the result, then stop it.</p></form></html>"""
+    <p>Start the actual MySQL 8.4 engine for one synthetic record, update it, confirm the result, then stop it.</p></form>
+    <form action="/graph" method="post"><button>Run Neo4j graph round trip</button>
+    <p>Create a synthetic case and evidence relationship in the managed graph, query its path, then remove the fixture.</p></form></html>"""
 
 
 @app.post("/saga", dependencies=[Depends(authorize)])
@@ -220,7 +234,7 @@ def mysql_roundtrip():
             "--plugin-dir=/opt/mysql/plugin", "--performance-schema=OFF",
             "--innodb-buffer-pool-size=32M", "--innodb-redo-log-capacity=64M",
             "--max-connections=10", "--table-open-cache=64", "--mysqlx=OFF", "--skip-name-resolve",
-            "--innodb-flush-method=fsync", "--skip-log-bin",
+            "--innodb-flush-method=fsync", "--skip-log-bin", "--secure-file-priv=NULL",
         ]
         # Copy a fresh, empty, build-initialized database for each exercise.
         shutil.copytree("/opt/mysql-template", data)
@@ -280,3 +294,59 @@ async def mysql():
         raise HTTPException(429)
     async with lock:
         return await asyncio.to_thread(mysql_roundtrip)
+
+
+def graph_roundtrip():
+    uri = os.environ.get("NEO4J_URI", "")
+    user = os.environ.get("NEO4J_USER", "")
+    credential = os.environ.get("NEO4J_PASSWORD", "")
+    database = os.environ.get("NEO4J_DATABASE", "neo4j")
+    if not uri.startswith("neo4j+s://") or not user or not credential:
+        raise HTTPException(503, "Managed Neo4j connection missing")
+    key = str(uuid.uuid4())
+    record = adapters.Record(key=key, data={"id": key, "kind": "synthetic-graph"})
+    evidence_key = key + ":evidence"
+    with GraphDatabase.driver(uri, auth=(user, credential), connection_timeout=12,
+                              connection_acquisition_timeout=15, max_transaction_retry_time=5) as driver:
+        try:
+            adapters.graph_upsert("neo4j", record, "portfolio")
+            driver.execute_query(
+                "MATCH (r:OpsRecord {tenantId:$tenant,key:$key}) "
+                "MERGE (e:OpsEvidence {tenantId:$tenant,key:$evidence}) "
+                "MERGE (r)-[:HAS_EVIDENCE]->(e)",
+                tenant="portfolio", key=key, evidence=evidence_key, database_=database,
+            )
+            rows, _, _ = driver.execute_query(
+                "MATCH (r:OpsRecord {tenantId:$tenant,key:$key})-[rel:HAS_EVIDENCE]->"
+                "(e:OpsEvidence {tenantId:$tenant,key:$evidence}) "
+                "RETURN r.payload AS payload, type(rel) AS relationship, e.key AS evidence",
+                tenant="portfolio", key=key, evidence=evidence_key, database_=database,
+            )
+            if len(rows) != 1 or json.loads(rows[0]["payload"]) != record.data:
+                raise HTTPException(503, "Neo4j relationship readback mismatch")
+            return {"id": key, "neo4j": json.loads(rows[0]["payload"])["id"],
+                    "relationship": rows[0]["relationship"], "evidence": rows[0]["evidence"],
+                    "mode": "managed-aura"}
+        except HTTPException:
+            raise
+        except Exception as error:
+            print("Neo4j round trip failed:", type(error).__name__, flush=True)
+            raise HTTPException(503, "Neo4j round trip unavailable") from None
+        finally:
+            # Only remove the unique, synthetic nodes created by this exercise.
+            try:
+                driver.execute_query(
+                    "MATCH (n {tenantId:$tenant}) WHERE (n:OpsRecord AND n.key=$key) "
+                    "OR (n:OpsEvidence AND n.key=$evidence) DETACH DELETE n",
+                    tenant="portfolio", key=key, evidence=evidence_key, database_=database,
+                )
+            except Exception as error:
+                print("Neo4j fixture cleanup failed:", type(error).__name__, flush=True)
+
+
+@app.post("/graph", dependencies=[Depends(authorize)])
+async def graph():
+    if lock.locked():
+        raise HTTPException(429)
+    async with lock:
+        return await asyncio.to_thread(graph_roundtrip)

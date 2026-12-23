@@ -85,7 +85,7 @@ def graph_upsert(graph:str,record:Record,x_tenant_id:str|None=Header(default=Non
  try:
   from neo4j import GraphDatabase
   uri=os.getenv('NEO4J_URI' if graph=='neo4j' else 'MEMGRAPH_URI',f'bolt://localhost:{7687 if graph=="neo4j" else 7688}');auth=(os.getenv('NEO4J_USER','neo4j'),os.getenv('NEO4J_PASSWORD','local-only-password')) if graph=='neo4j' else None
-  driver=GraphDatabase.driver(uri,auth=auth);driver.execute_query('MERGE (r:OpsRecord {tenantId:$tenant, key:$key}) SET r.payload=$payload, r.updatedAt=$updatedAt',tenant=tenant,key=record.key,payload=json.dumps(record.data),updatedAt=datetime.now(timezone.utc).isoformat());driver.close();return {'adapter':graph,'key':record.key,'stored':True}
+  driver=GraphDatabase.driver(uri,auth=auth,connection_timeout=12,max_transaction_retry_time=5);driver.execute_query('MERGE (r:OpsRecord {tenantId:$tenant, key:$key}) SET r.payload=$payload, r.updatedAt=$updatedAt',tenant=tenant,key=record.key,payload=json.dumps(record.data),updatedAt=datetime.now(timezone.utc).isoformat(),**({'database_':os.getenv('NEO4J_DATABASE','neo4j')} if graph=='neo4j' else {}));driver.close();return {'adapter':graph,'key':record.key,'stored':True}
  except Exception as exc:raise HTTPException(503,f'{graph} adapter unavailable or write failed.') from exc
 
 @app.post('/v1/adapters/kafka/publish')

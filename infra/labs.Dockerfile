@@ -16,7 +16,7 @@ COPY --from=nats /nats-copy /usr/local/bin/nats-server
 COPY --from=dynamodb /home/dynamodblocal /opt/dynamodb
 COPY --from=mysql /mysql-runtime /opt/mysql
 RUN LD_LIBRARY_PATH=/opt/mysql/lib /opt/mysql/bin/mysqld --version
-RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-venv redis-server default-jre-headless ca-certificates && rm -rf /var/lib/apt/lists/* && python3 -m venv /opt/venv && /opt/venv/bin/pip install --no-cache-dir fastapi uvicorn pika redis nats-py pymongo boto3 "pymysql[rsa]"
+RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-venv redis-server default-jre-headless ca-certificates && rm -rf /var/lib/apt/lists/* && python3 -m venv /opt/venv && /opt/venv/bin/pip install --no-cache-dir fastapi uvicorn pika redis nats-py pymongo boto3 "pymysql[rsa]" neo4j
 ENV DYNAMODB_ENDPOINT=http://127.0.0.1:8000 AWS_REGION=ap-south-1 AWS_ACCESS_KEY_ID=local AWS_SECRET_ACCESS_KEY=local MONGODB_DATABASE=research MONGODB_COLLECTION=lab_records
 ENV PATH="/opt/venv/bin:$PATH" RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS="+S 2:2 +A 4 -kernel inet_dist_use_interface {127,0,0,1}" ERL_EPMD_ADDRESS=127.0.0.1 RABBITMQ_NODENAME=rabbit@localhost
 RUN printf '%s\n' 'listeners.tcp.1 = 127.0.0.1:5672' 'distribution.listener.interface = 127.0.0.1' 'vm_memory_high_watermark.absolute = 220MiB' 'disk_free_limit.absolute = 64MB' > /etc/rabbitmq/conf.d/99-lab.conf
