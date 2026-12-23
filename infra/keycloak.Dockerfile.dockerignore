@@ -1,0 +1,5 @@
+**
+!infra/
+!infra/keycloak/
+!infra/keycloak/hosted-realm.json
+!infra/keycloak/hosted-proxy.mjs

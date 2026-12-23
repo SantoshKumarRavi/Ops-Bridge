@@ -311,3 +311,22 @@ services:
           type: web
           name: opsbridge-portfolio
           envVarKey: PORTFOLIO_PASSWORD
+  - type: web
+    name: opsbridge-auth
+    runtime: docker
+    plan: free
+    region: oregon
+    branch: codex/opsbridge-free-demo
+    dockerContext: .
+    dockerfilePath: ./infra/keycloak.Dockerfile
+    healthCheckPath: /health
+    buildFilter:
+      paths:
+        - infra/keycloak.Dockerfile
+        - infra/keycloak/hosted-*
+    envVars:
+      - key: PORTFOLIO_PASSWORD
+        fromService:
+          type: web
+          name: opsbridge-portfolio
+          envVarKey: PORTFOLIO_PASSWORD
