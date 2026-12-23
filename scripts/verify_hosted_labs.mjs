@@ -26,4 +26,10 @@ try {
   assert.ok(results.id);
   for(const name of ['redis','nats','rabbitmq'])assert.equal(results[name],results.id);
   console.log('Redis, NATS and RabbitMQ round trip passed.');
+  const documents=await exercise('documents');
+  assert.ok(documents.id);
+  assert.equal(documents.mongodb,documents.id);
+  assert.equal(documents.dynamodb,documents.id);
+  assert.equal(documents.dynamodbMode,'hosted-emulator');
+  console.log('Managed MongoDB and hosted DynamoDB Local round trip passed.');
 } finally {await api.dispose();}
