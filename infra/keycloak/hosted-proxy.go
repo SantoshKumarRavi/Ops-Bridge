@@ -57,9 +57,11 @@ func main() {
     signals := make(chan os.Signal, 1)
     signal.Notify(signals, syscall.SIGTERM, syscall.SIGINT)
     go func() { <-signals; _ = cmd.Process.Signal(syscall.SIGTERM); os.Exit(0) }()
-    health, oidc := proxy("9000", "/health/ready"), proxy("8080", "")
+    health, oidc := proxy("8080", "/realms/opsbridge/.well-known/openid-configuration"), proxy("8080", "")
+    port := os.Getenv("PORT")
+    if port == "" { port = "10000" }
     server := &http.Server{
-        Addr: ":" + os.Getenv("PORT"),
+        Addr: ":" + port,
         ReadHeaderTimeout: 5 * time.Second,
         Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
             path := r.URL.Path
