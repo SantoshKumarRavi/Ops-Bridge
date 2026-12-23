@@ -5,7 +5,7 @@ on:
       scope:
         type: choice
         description: Hosted checks to run
-        options: [all, intake, workflows, research, labs, agents, monitor]
+        options: [all, intake, workflows, research, labs, agents, monitor, oidc]
         default: all
 permissions:
   contents: read
@@ -27,7 +27,7 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
       - name: Check public health and authentication boundary
-        if: inputs.scope != 'research' && inputs.scope != 'labs' && inputs.scope != 'agents' && inputs.scope != 'monitor'
+        if: inputs.scope != 'research' && inputs.scope != 'labs' && inputs.scope != 'agents' && inputs.scope != 'monitor' && inputs.scope != 'oidc'
         run: |
           curl -fsS --retry 4 --retry-all-errors --max-time 90 https://opsbridge-portfolio.onrender.com/health
           test "$(curl -sS -o /dev/null -w '%{http_code}' https://opsbridge-portfolio.onrender.com/api/v1/workflows)" = 401
@@ -87,3 +87,11 @@ jobs:
         run: |
           curl -fsS --retry 4 --retry-all-errors --max-time 90 https://opsbridge-monitor.onrender.com/health
           node scripts/verify_hosted_monitor.mjs
+
+      - name: Verify Keycloak authorization code PKCE and role-scoped case query
+        if: always() && !cancelled() && (inputs.scope == 'all' || inputs.scope == 'oidc')
+        env:
+          PORTFOLIO_PASSWORD: ${{ secrets.OPSBRIDGE_SMOKE_PASSWORD }}
+        run: |
+          curl -fsS --retry 4 --retry-all-errors --max-time 90 https://opsbridge-auth.onrender.com/health
+          node scripts/verify_hosted_oidc.mjs
