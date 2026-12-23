@@ -220,6 +220,10 @@ services:
         - apps/operations-dashboard/research.html
         - infra/research*
     envVars:
+      - key: RESEARCH_MIGRATE_FROM_LEGACY
+        value: "true"
+      - key: RESEARCH_MONGODB_URI
+        sync: false
       - key: PORTFOLIO_PASSWORD
         fromService:
           type: web

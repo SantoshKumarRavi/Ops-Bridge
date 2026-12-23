@@ -76,6 +76,46 @@ const filter = (s) => ({
   years: { $gte: s.years },
   optedIn: true,
 });
+async function migrateHostedStudies(db, password) {
+  const marker = db.collection("deployment_migrations");
+  const existing = await marker.findOne({ _id: "render-research-v1" });
+  if (existing) return;
+  const headers = { Authorization: "Basic " + Buffer.from("demo:" + password).toString("base64") };
+  const origin = "https://opsbridge-research.onrender.com";
+  async function get(path) {
+    const response = await fetch(origin + path, { headers, redirect: "error", signal: AbortSignal.timeout(90000) });
+    if (!response.ok) throw new Error("Previous Research Studio is unavailable for migration");
+    return response.json();
+  }
+  const previous = await get("/health");
+  if (previous.storage !== "temporary-mongodb") {
+    throw new Error("Expected the previous Research Studio container before migrating");
+  }
+  const listed = await get("/research-api/studies");
+  if (!Array.isArray(listed) || listed.length > 1000) throw new Error("Unexpected study list");
+  let count = 0;
+  for (const item of listed) {
+    if (!/^[0-9a-f-]{36}$/.test(item._id)) throw new Error("Unexpected study ID");
+    const { candidates, ...study } = await get("/research-api/studies/" + item._id);
+    if (study._id !== item._id || !Array.isArray(study.members)) throw new Error("Unexpected study document");
+    study.created = new Date(study.created);
+    for (const member of study.members) {
+      for (const key of ["joined", "submitted"]) if (member[key]) member[key] = new Date(member[key]);
+      if (member.credit?.at) member.credit.at = new Date(member.credit.at);
+    }
+    await db.collection("studies").updateOne({ _id: study._id }, { $setOnInsert: study }, { upsert: true });
+    count += 1;
+  }
+  const latest = await get("/research-api/studies");
+  if (listed.map(s => s._id).sort().join() !== latest.map(s => s._id).sort().join()) {
+    throw new Error("The previous study list changed during migration");
+  }
+  const copied = await db.collection("studies").countDocuments({ _id: { $in: listed.map(s => s._id) } });
+  if (copied !== count) throw new Error("Research migration count mismatch");
+  await marker.insertOne({ _id: "render-research-v1", count, copiedAt: new Date() });
+  console.log("Managed research migration verified", count, "studies");
+}
+
 export async function start({ directory, port = 0, assets } = {}) {
   if (directory) await mkdir(directory, { recursive: true });
   const hosted = process.env.HOSTED_RESEARCH === "true";
@@ -105,6 +145,7 @@ export async function start({ directory, port = 0, assets } = {}) {
     const db = client.db("research");
     const people = db.collection("panel"),
       studies = db.collection("studies");
+    if (remote && process.env.RESEARCH_MIGRATE_FROM_LEGACY === "true") await migrateHostedStudies(db, password);
     await people.createIndex({ id: 1 }, { unique: true });
     await people.createIndex({ role: 1, optedIn: 1, years: 1, id: 1 });
     if ((await people.countDocuments()) !== panel.length) {
