@@ -103,7 +103,11 @@ async function migrateHostedStudies(db, password) {
       for (const key of ["joined", "submitted"]) if (member[key]) member[key] = new Date(member[key]);
       if (member.credit?.at) member.credit.at = new Date(member.credit.at);
     }
-    await db.collection("studies").updateOne({ _id: study._id }, { $setOnInsert: study }, { upsert: true });
+    await db.collection("studies").replaceOne({ _id: study._id }, study, { upsert: true });
+    const restored = await db.collection("studies").findOne({ _id: study._id });
+    if (JSON.stringify(restored) !== JSON.stringify(study)) {
+      throw new Error("Research study contents differ after copy");
+    }
     count += 1;
   }
   const latest = await get("/research-api/studies");
