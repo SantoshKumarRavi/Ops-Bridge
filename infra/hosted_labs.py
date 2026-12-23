@@ -16,6 +16,7 @@ import nats
 from botocore.config import Config
 from pymongo import MongoClient
 import pika
+import pymysql
 import redis
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse
@@ -65,7 +66,9 @@ def index():
     <form action="/messaging" method="post"><button>Run broker round trip</button>
     <p>Match one synthetic ID across Redis, RabbitMQ and NATS.</p></form>
     <form action="/documents" method="post"><button>Run document database round trip</button>
-    <p>Verify the same synthetic record in managed MongoDB and DynamoDB Local running on the hosted lab.</p></form></html>"""
+    <p>Verify the same synthetic record in managed MongoDB and DynamoDB Local running on the hosted lab.</p></form>
+    <form action="/mysql" method="post"><button>Run MySQL upsert and readback</button>
+    <p>Start the actual MySQL 8.4 engine for one synthetic record, update it, confirm the result, then stop it.</p></form></html>"""
 
 
 @app.post("/saga", dependencies=[Depends(authorize)])
@@ -192,3 +195,91 @@ async def documents():
         raise HTTPException(429)
     async with lock:
         return await asyncio.to_thread(document_roundtrip)
+
+
+def mysql_roundtrip():
+    key = str(uuid.uuid4())
+    secret = secrets.token_hex(24)
+    root_secret = secrets.token_hex(24)
+    record = adapters.Record(key=key, data={"id": key, "version": 1})
+    with tempfile.TemporaryDirectory(prefix="mysql-") as folder:
+        data = Path(folder) / "data"
+        init = Path(folder) / "init.sql"
+        init.write_text(
+            "ALTER USER 'root'@'localhost' IDENTIFIED BY '" + root_secret + "';\n"
+            "CREATE DATABASE opsbridge;\n"
+            "CREATE USER 'opsbridge'@'127.0.0.1' IDENTIFIED BY '" + secret + "';\n"
+            "GRANT SELECT,INSERT,UPDATE,CREATE ON opsbridge.* TO 'opsbridge'@'127.0.0.1';\n"
+        )
+        init.chmod(0o600)
+        env = {**os.environ, "LD_LIBRARY_PATH": "/opt/mysql/lib"}
+        base = [
+            "/opt/mysql/bin/mysqld", "--no-defaults", "--basedir=/opt/mysql",
+            "--datadir=" + str(data), "--lc-messages-dir=/opt/mysql/share",
+            "--plugin-dir=/opt/mysql/plugin", "--performance-schema=OFF",
+            "--innodb-buffer-pool-size=32M", "--innodb-redo-log-capacity=8388608",
+            "--max-connections=10", "--table-open-cache=64", "--mysqlx=OFF",
+            "--innodb-flush-method=fsync", "--skip-log-bin",
+        ]
+        # The data directory and bootstrap credentials belong only to this exercise.
+        initialized = subprocess.run(
+            [*base, "--initialize-insecure"], env=env, cwd=folder,
+            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=75,
+        )
+        if initialized.returncode:
+            # The initializer failure happens before any credential is passed to the engine.
+            print(initialized.stderr.decode(errors="replace")[-1400:], flush=True)
+            raise HTTPException(503, "MySQL initialization failed")
+        process = subprocess.Popen([
+            *base, "--bind-address=127.0.0.1", "--port=3306",
+            "--socket=" + str(Path(folder) / "mysql.sock"),
+            "--pid-file=" + str(Path(folder) / "mysql.pid"),
+            "--init-file=" + str(init),
+        ], env=env, cwd=folder, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        old_url = os.environ.get("MYSQL_URL")
+        try:
+            deadline = time.monotonic() + 55
+            while True:
+                try:
+                    with pymysql.connect(host="127.0.0.1", port=3306, user="opsbridge",
+                                         password=secret, database="opsbridge", connect_timeout=2) as check:
+                        with check.cursor() as cursor:
+                            cursor.execute("SELECT VERSION()")
+                            version = cursor.fetchone()[0]
+                    break
+                except pymysql.MySQLError:
+                    if process.poll() is not None or time.monotonic() >= deadline:
+                        raise HTTPException(503, "MySQL did not start")
+                    time.sleep(1)
+            os.environ["MYSQL_URL"] = "mysql+pymysql://opsbridge:" + secret + "@127.0.0.1:3306/opsbridge"
+            adapters.mysql_upsert(record, "portfolio")
+            record.data["version"] = 2
+            adapters.mysql_upsert(record, "portfolio")
+            with pymysql.connect(host="127.0.0.1", user="opsbridge", password=secret,
+                                 database="opsbridge", connect_timeout=3) as connection:
+                with connection.cursor() as cursor:
+                    cursor.execute("SELECT payload FROM integration_records WHERE tenant_id=%s AND record_key=%s",
+                                   ("portfolio", key))
+                    rows = cursor.fetchall()
+            if len(rows) != 1 or json.loads(rows[0][0]) != record.data:
+                raise HTTPException(503, "MySQL upsert readback mismatch")
+            return {"id": key, "mysql": json.loads(rows[0][0]), "engineVersion": version}
+        finally:
+            if old_url is None:
+                os.environ.pop("MYSQL_URL", None)
+            else:
+                os.environ["MYSQL_URL"] = old_url
+            process.terminate()
+            try:
+                process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+
+
+@app.post("/mysql", dependencies=[Depends(authorize)])
+async def mysql():
+    if lock.locked():
+        raise HTTPException(429)
+    async with lock:
+        return await asyncio.to_thread(mysql_roundtrip)

@@ -3,7 +3,7 @@ import {request} from '@playwright/test';
 const origin = 'https://opsbridge-labs.onrender.com';
 const api = await request.newContext({httpCredentials:{username:'demo',password:process.env.PORTFOLIO_PASSWORD,origin}});
 async function exercise(path){
-  const reply=await api.post(origin+'/'+path,{headers:{Origin:origin},timeout:90000});
+  const reply=await api.post(origin+'/'+path,{headers:{Origin:origin},timeout:160000});
   assert.equal(reply.status(),200,path+' returned '+reply.status());
   return reply.json();
 }
@@ -32,4 +32,8 @@ try {
   assert.equal(documents.dynamodb,documents.id);
   assert.equal(documents.dynamodbMode,'hosted-emulator');
   console.log('Managed MongoDB and hosted DynamoDB Local round trip passed.');
+  const mysql=await exercise('mysql');
+  assert.match(mysql.engineVersion,/^8\.4\./);
+  assert.deepEqual(mysql.mysql,{id:mysql.id,version:2});
+  console.log('MySQL 8.4 update and single-row readback passed.');
 } finally {await api.dispose();}
